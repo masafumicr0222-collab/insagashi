@@ -134,13 +134,13 @@ for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲か
   const b = el('button', '', s); b.type = 'button'; b.onclick = () => { $('q').value = s; ask(); }; $('eg').append(b);
 }
 
-function strip(y) {
-  const m = Rhyme.morae(y, false), box = $('strip'), z = $('weak').checked ? Rhyme.weak(m, y, cur.word, $('h2').checked) : [];
+function strip(yomi) {
+  const y = Rhyme.say(yomi, cur.word), m = Rhyme.morae(y), box = $('strip'), z = $('weak').checked ? Rhyme.weak(m, y, cur.word, $('h2').checked) : [];
   box.replaceChildren(...m.map((x, i) => { const d = el('div', x.v ? x.v.toUpperCase() + (z.includes(i) ? ' z' : '') : 'n'); d.append(el('span', '', x.k)); if (x.v) d.append(el('small', '', z.includes(i) ? '弱' : KANA[x.v])); return d; }));
   box.style.setProperty('--fs', `clamp(13px,${(58 / Math.max(6, m.length)).toFixed(1)}vw,38px)`);
   box.setAttribute('aria-label', '母音の並び ' + m.filter(x => x.v).map(x => KANA[x.v]).join('・'));
 }
-function rule() { $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${Rhyme.allow(cur.yomi)}音分までの言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + ($('weak').checked ? '。しま模様や点線の音は、弱く読んで飛ばせる音です' : ''); }
+function rule() { $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${Rhyme.allow(Rhyme.say(cur.yomi, cur.word))}音分までの言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + ($('weak').checked ? '。しま模様や点線の音は、弱く読んで飛ばせる音です' : ''); }
 
 // 言葉 → 読み → 検索
 function ask() {
