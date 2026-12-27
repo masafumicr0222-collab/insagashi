@@ -11,7 +11,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
-h1,.w,#q{font-family:"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans",sans-serif;font-weight:400}
+h1{font-family:"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans",sans-serif;font-weight:400}
+.w,#q{font-weight:700}
 .in{max-width:1000px;margin:auto;padding-inline:16px}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border:1.5px solid var(--ink);background:none;border-radius:6px;padding:0 14px}
@@ -60,7 +61,7 @@ h1{font-size:20px;line-height:1.2;margin:0 0 10px}
 #rule{flex-basis:100%;margin:0;color:var(--sub);font-size:14px}
 #eg{display:flex;gap:8px;overflow-x:auto;padding-bottom:14px}
 #eg button{flex:none;border-color:var(--line);font-size:15px}
-#lic summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}#lictext{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace;margin:0 0 16px}
+#lic summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;gap:0 1em;align-items:center}#lictext{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace;margin:0 0 16px}
 @media(max-width:600px){#opt{gap:8px 10px;padding-block:12px 8px}#known{flex:1 1 150px}#rule{font-size:13px}#hint.ok{display:none}}
 </style>
 <div class="in">
@@ -98,7 +99,7 @@ aside h2{font-size:16px;margin:0 0 6px}
 #keep button{border:0;padding:0 9px;color:var(--sub);font-size:14px}
 #kn{margin:0;color:var(--sub);font-size:14px}
 .kb{display:flex;gap:8px}.kb button{flex:1;padding:0 8px;font-size:15px}
-footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--sub)}footer p{margin:0 0 6px;max-width:70ch}footer a{color:inherit}
+footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--sub)}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}aside{top:auto;bottom:0;margin-inline:-16px;border-radius:0;border-top:3px solid var(--ink);padding:8px 16px 10px}aside h2{font-size:14px;margin:0}#keep{max-height:20vh;margin-bottom:8px}aside:has(#kn:not([hidden])){display:none}#res li{gap:4px 10px}}
 </style>
 <main class="in">
@@ -117,12 +118,7 @@ footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;c
 </aside>
 </main>
 <footer class="in">
-<p>「ん・っ・ー」は数えません。「えい」は「えー」と「え・い」の両方で試します。「おう」は「おー」として扱います。</p>
-<p>長さが離れすぎた言葉は出しません。ふつうの音を1、「ん・っ・ー」と伸ばしを0.5と数えて、短いほうが長いほうの75%以上（ゆるめは70%以上）のものだけを出し、長さが近いものを上にします。</p>
-<p>弱い音は次の3つで決めています。①か・さ・た・は・ぱ行のい段とう段で、すぐ後ろも同じ行の音（「的証拠」の「き」）。②外来語をカタカナにしたときに足された「う」（「エッフェル」の「ル」）。③英語で弱く読む「メント」の「メ」。先頭と最後の音は飛ばしません。</p>
-<p>知られ具合は辞書の数値からの推定です。JMdictは{{JMdict版}}版です。ウィキペディアの見出し語は2026年12月時点のものです。「すべての語」以外を選ぶと、めずらしい語のリスト（約9MB）は読み込みません。</p>
-<p>単語リストの元：<a href="https://github.com/google/mozc">Mozc</a>（BSDほか）、<a href="https://ja.wikipedia.org/">日本語版ウィキペディア</a>の見出し語（<a href="https://github.com/utuhiro78/mozcdic-ut-jawiki">mozcdic-ut-jawiki</a>経由、CC BY-SA 4.0）、<a href="https://github.com/neologd/mecab-ipadic-neologd">NEologd</a>（Apache 2.0）、<a href="https://www.edrdg.org/">JMdict／JMnedict</a>（EDRDG、<a href="https://www.edrdg.org/edrdg/licence.html">CC BY-SA 4.0</a>）、<a href="https://github.com/rspeer/wordfreq">wordfreq</a>（CC BY-SA 4.0）。スラングとミームの一部は、<a href="https://github.com/ncaq/dic-nico-intersection-pixiv">ニコニコ大百科とピクシブ百科事典に共通する語の辞書</a>から選び、残りは手作業で足しました。言葉と読みを抜き出し、数値を付けて整理しました。この単語リストは<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja">CC BY-SA 4.0</a>で使えます。</p>
-<details id="lic"><summary>出典とライセンスの全文</summary><pre id="lictext">読み込み中</pre></details>
+<details id="lic"><summary>単語データ：JMdict（EDRDG）、日本語版ウィキペディア、Mozc、NEologd、wordfreq ほか <u>出典とライセンス</u></summary><pre id="lictext">読み込み中</pre></details>
 </footer>
 
 <script src="engine.js"></script>
