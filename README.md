@@ -2,6 +2,8 @@
 
 韻を踏める実在の言葉を探すページ。検索はすべてブラウザの中で動く。
 
+https://masafumicr0222-collab.github.io/insagashi/
+
 ## 公開のしかた
 
 1. GitHub で公開（Public）リポジトリを作る
