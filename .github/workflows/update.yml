@@ -1,0 +1,51 @@
+name: 単語リストの更新と公開
+
+on:
+  schedule:
+    - cron: '23 18 1 * *'   # 毎月2日 3:23（日本時間）
+  workflow_dispatch:         # Actions の画面から手動でも動かせる
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 最新の辞書を取り込む（月1回と手動のとき）
+        if: github.event_name != 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python tools/build.py --update
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data
+          git commit -m "単語リストを更新"
+          git push
+      - name: 手元のデータからページを作る（ファイルを直したとき）
+        if: github.event_name == 'push'
+        run: python tools/build.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5

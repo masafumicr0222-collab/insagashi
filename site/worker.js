@@ -1,0 +1,46 @@
+// 単語リストの読み込みと検索は、画面が固まらないようにここで行う
+importScripts('engine.js');
+const db = Rhyme.create();
+const dec = new TextDecoder();
+
+async function load(file, about, part) {
+  const res = await fetch(file);
+  if (!res.ok) throw new Error(file + ' ' + res.status);
+  const rd = res.body.getReader(), chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    postMessage({ type: 'progress', part, got, about });
+  }
+  const buf = new Uint8Array(got);
+  let at = 0;
+  for (const c of chunks) { buf.set(c, at); at += c.length; }
+  Rhyme.add(db, Rhyme.parseCsv(dec.decode(buf)));
+  postMessage({ type: 'ready', part, count: db.rows.length });
+}
+
+// 1: よく知られた語 → 2: ふつうの語 の順に読む。3: めずらしい語 は「すべての語」のときだけ読む
+let wide = false, two = false, busy = false;
+async function more() {
+  if (!wide || !two || busy) return;
+  busy = true;
+  try { await load('words-3.csv', 9.2e6, 3); } catch (e) { busy = false; postMessage({ type: 'error', part: 3 }); }
+}
+(async () => {
+  try {
+    await load('words-1.csv', 8.5e6, 1);
+    await load('words-2.csv', 10.2e6, 2);
+    two = true; more();
+  } catch (e) { postMessage({ type: 'error', part: db.rows.length ? 2 : 1 }); }
+})();
+
+onmessage = ({ data: q }) => {
+  if (q.type === 'wide') { wide = true; more(); return; }
+  if (q.type === 'read') { postMessage({ type: 'read', id: q.id, word: q.word, ...Rhyme.read(db, q.word) }); return; }
+  if (q.type === 'search') {
+    const list = Rhyme.search(db, q.word, q.yomi, q.opt).map(x => ({ s: x.r.s, y: x.r.y, f: x.r.f, k: x.r.k, h: x.h, t: x.t, split: x.split, drop: x.drop, qdrop: x.qdrop, score: Math.round(x.score) }));
+    postMessage({ type: 'found', id: q.id, list });
+  }
+};
