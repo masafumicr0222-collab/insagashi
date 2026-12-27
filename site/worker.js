@@ -1,5 +1,5 @@
 // 単語リストの読み込みと検索は、画面が固まらないようにここで行う
-importScripts('engine.js');
+importScripts('engine.js' + location.search);   // ?v=… は、更新のあとに古い engine.js が残って混ざるのを防ぐ
 const db = Rhyme.create();
 const dec = new TextDecoder();
 
@@ -40,7 +40,7 @@ onmessage = ({ data: q }) => {
   if (q.type === 'wide') { wide = true; more(); return; }
   if (q.type === 'read') { postMessage({ type: 'read', id: q.id, word: q.word, ...Rhyme.read(db, q.word) }); return; }
   if (q.type === 'search') {
-    const list = Rhyme.search(db, q.word, q.yomi, q.opt).map(x => ({ s: x.r.s, y: x.r.y, f: x.r.f, k: x.r.k, h: x.h, t: x.t, split: x.split, drop: x.drop, qdrop: x.qdrop, score: Math.round(x.score) }));
+    const list = Rhyme.search(db, q.word, q.yomi, q.opt).map(x => ({ s: x.r.s, y: x.r.y, f: x.r.f, k: x.r.k, h: x.h, t: x.t, gap: Math.round(x.gap * 10) / 10, on: Rhyme.paired(x.qv, x.ev), split: x.split, drop: x.drop }));   // gap: 途中のずれ、on: 合っている母音
     postMessage({ type: 'found', id: q.id, list });
   }
 };

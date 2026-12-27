@@ -1,9 +1,12 @@
 // 韻エンジン: 読み仮名 → 母音の並び → 点数
-// 決まり: 「ん・っ・ー」は数えない / おう・うう は伸ばし扱い / えい は「え」と「え・い」の両方で試す
-// 弱い音（飛ばしても踏める音）は次の3つだけ。先頭と最後の拍は飛ばさない
-//   1. 無声化: か・さ・た・は・ぱ行の「い段・う段」で、すぐ後ろも か・さ・た・は・ぱ行（っ をはさんでもよい）
-//   2. 外来語でカタカナに直すとき足された「う」: ク・ス・ル・ブ など（伸ばすものは除く）
+// 数えない拍: ん・っ・ー と、同じ母音の伸ばし（ああ・いい・うう・ええ・おお・おう）。えい は「えー」と「え・い」の両方で試す
+// 弱い音（飛ばしても踏める音）は次の5つ。先頭と最後の拍は飛ばさない
+//   1. 無声化: か・さ・た・は・ぱ行の「い段・う段」と しゅ・ちゅ・きゅ で、すぐ後ろが か・さ・た・ぱ行（っ をはさんでもよい）
+//   2. 外来語でカタカナに直すとき足された母音: う（ク・ス・ル など）、お（ト・ド）、い（チ・ジ）、ッ の後の シュ。英字で書く部分も外来語とみなす
 //   3. 英語で弱く読む「メント」のメ
+//   4. 二重母音（あい・おい・うい）の い。ん・っ・ー と同じ特殊拍なので、飛ばした読みも試す
+//   5.「ゆるめ」だけ: 〜リー・〜ラル などの前で消える母音と、トル・ドル の ト・ド
+// 途中のずれの重さ: 余った い・う は 0.5、あ・え・お は 1、ん・っ・伸ばし付きの音は 1.3。別の母音に替わると 1.4（お↔う と え↔い は 0.7）
 (function (root) {
   const ROW = {
     a: 'あかさたなはまやらわがざだばぱゃぁゎ', i: 'いきしちにひみりぎじぢびぴぃゐ', u: 'うくすつぬふむゆるぐずづぶぷゅぅ',
@@ -17,90 +20,188 @@
   const NEAR = { kg: 1, sz: 1, td: 1, hb: 1, bp: 1, hp: 1, mn: 1, kt: 1, tp: 1, kp: 1, gd: 1, bd: 1, bm: 1 };
   const SMALL = 'ゃゅょぁぃぅぇぉゎ', SKIP = 'んっー';
 
-  const hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/ゔ([ぁぃぇぉ])/g, (_, c) => ({ ぁ: 'ば', ぃ: 'び', ぇ: 'べ', ぉ: 'ぼ' })[c]).replace(/ゔ/g, 'ぶ');
+  // カタカナ → ひらがな。ヴ は ば行 にする
+  const KATA = Array.from({ length: 96 }, (_, i) => String.fromCharCode(0x30a0 + i - (i >= 1 && i <= 0x56 ? 0x60 : 0)));
+  function hira(s) {
+    let o = '', vu = false;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i), k = c - 0x30a0; if (c === 0x30f4 || c === 0x3094) vu = true; o += k >= 0 && k < 96 ? KATA[k] : s[i]; }
+    return vu ? o.replace(/ゔ([ぁぃぇぉ])/g, (_, c) => ({ ぁ: 'ば', ぃ: 'び', ぇ: 'べ', ぉ: 'ぼ' })[c]).replace(/ゔ/g, 'ぶ') : o;
+  }
+
+  // 前の母音 p の後に来た c が、伸ばしの音か（せんせい の い、おかあさん の あ）
+  const drawl = (p, c, split) => c === 'い' ? p === 'i' || (p === 'e' && !split) : c === 'う' ? p === 'u' || p === 'o' : c === 'お' ? p === 'o' : c === 'あ' ? p === 'a' : c === 'え' && p === 'e';
+  // ウェ・ウィ・ウォ は わ行の1拍（ソフトウェア の「とう」を伸ばしと読まないため）
+  const WA = 'ぁぃぇぉ', wa = (y, i) => y[i] === 'う' && i + 1 < y.length && WA.includes(y[i + 1]);
+
+  // 「えい」の2通りの読みがある言葉か
+  const EI = new RegExp(`[${ROW.e}]い`);
 
   // 1拍ずつに分ける。v が空なら母音として数えない拍
   function morae(y, split) {
     const out = [];
-    for (const c of y) {
-      const last = out[out.length - 1];
+    for (let i = 0; i < y.length; i++) {
+      const c = y[i], last = out[out.length - 1];
+      if (wa(y, i)) { out.push({ k: c + y[i + 1], v: V[y[++i]], c: 'w' }); continue; }
       if (SMALL.includes(c) && last && last.v) { last.k += c; last.v = V[c]; continue; }
       if (SKIP.includes(c)) { out.push({ k: c, v: '', c: '' }); continue; }
       const v = V[c];
       if (!v) continue;
-      if (last && last.v && ((c === 'い' && (last.v === 'i' || (last.v === 'e' && !split))) || (c === 'う' && (last.v === 'u' || last.v === 'o')) || (c === 'お' && last.v === 'o'))) {
-        out.push({ k: c, v: '', c: '' }); continue;
-      }
+      if (last && last.v && drawl(last.v, c, split)) { out.push({ k: c, v: '', c: '' }); continue; }
       out.push({ k: c, v, c: C[c] || '' });
     }
     return out;
   }
-  // 速い版: 母音の文字列だけ
+  // 拍の並び → 母音の文字列。ん・っ・伸ばしが付く音は大文字にする
+  const line = (m, drop) => { let o = ''; for (let i = 0; i < m.length; i++) if (m[i].v && !drop.includes(i)) o += i + 1 < m.length && !m[i + 1].v ? m[i].v.toUpperCase() : m[i].v; return o; };
+  // 速い版: 弱い音の無い言葉の、母音の文字列だけ。長さ（beats）も一緒に数えて size に残す
+  let size = 0;
+  // かなの文字番号 → 1〜5 = あ〜お段、+8 = 小さい字、+16 = う、+32 = い・あ・え・お（伸ばしになりうる字）、64 = ん・っ・ー
+  const KIND = new Uint8Array(192), LOW = ['', 'a', 'i', 'u', 'e', 'o'], BIG = ['', 'A', 'I', 'U', 'E', 'O'], at = c => c.charCodeAt(0) - 0x3040;
+  LOW.forEach((v, n) => { if (v) for (const c of ROW[v]) KIND[at(c)] = n + (SMALL.includes(c) ? 8 : c === 'う' ? 16 : 'あいえお'.includes(c) ? 32 : 0); });
+  for (const c of SKIP) KIND[at(c)] = 64;
   function vowels(y, split) {
-    let o = '', p = '';
+    let o = '', p = 0;                        // p: いまの拍の母音（まだ o に足していない）
+    size = 0;
     for (let i = 0; i < y.length; i++) {
-      const c = y[i];
-      if (c === 'ん' || c === 'っ' || c === 'ー') { p = ''; continue; }
-      const v = V[c];
+      const k = KIND[y.charCodeAt(i) - 0x3040], v = k & 7;
+      if (k === 64) { if (p) o += BIG[p]; p = 0; size += .5; continue; }
       if (!v) continue;
-      if (o && SMALL.includes(c)) { o = o.slice(0, -1) + v; p = v; continue; }
-      if (p && ((c === 'い' && (p === 'i' || (p === 'e' && !split))) || (c === 'う' && (p === 'u' || p === 'o')) || (c === 'お' && p === 'o'))) { p = ''; continue; }
-      o += v; p = v;
+      if (k & 16 && i + 1 < y.length) { const z = KIND[y.charCodeAt(i + 1) - 0x3040], q = z & 7; if (z & 8 && q !== 3 && WA.includes(y[i + 1])) { o += LOW[p]; p = q; size++; i++; continue; } }
+      if (p) {
+        if (k & 8) { p = v; continue; }
+        // 伸ばし: ああ・いい・うう・ええ・おお・おう、分けないときの えい
+        if ((k & 48) && (v === p || (v === 3 && p === 5) || (v === 2 && p === 4 && !split))) { o += BIG[p]; p = 0; size += .5; continue; }
+      }
+      o += LOW[p]; p = v; size++;
     }
-    return o;
+    return o + LOW[p];
   }
-  const VOICELESS = new Set('かきくけこさしすせそたちつてとはひふへほぱぴぷぺぽ'), DEV = new Set('きくしすちつひふぴぷ'), INS = new Set('くすつぬふむるぐずぶぷ');
-  // 表記のカタカナ部分が、読みのどこにあたるか
-  function kataMask(y, s) {
-    const mask = new Uint8Array(y.length); let at = 0;
-    for (const run of (s || '').match(/[ァ-ヶー]+/g) || []) { const h = hira(run), i = y.indexOf(h, at); if (i < 0) continue; mask.fill(1, i, i + h.length); at = i + h.length; }
+
+  // ---- 弱い音 ----
+  const VOICELESS = new Set('かきくけこさしすせそたちつてとぱぴぷぺぽ'), DEV = new Set(['き', 'く', 'し', 'す', 'ち', 'つ', 'ひ', 'ふ', 'ぴ', 'ぷ', 'しゅ', 'ちゅ', 'きゅ']), INS = new Set('くすつぬふむるぐずぶぷ');
+  // カタカナで書く日本語（ミドリ、ニワトリ…）。同じ読みのひらがなの語が JMdict にあり、外来語の見出しが無いもの。ト・ド などの決まりを使わない
+  const NATIVE = new Set('あおいとり あおみどろ あきんど あとり あなどり あなどる あほうどり あまどり あまやどり あんじ いいとも いそひよどり いたどり いとざくら いとしゃじん いとすぎ いととんぼ いとひきいわし いとひきふえだい いとまきひとで いとまきふぐ いとみみず いとめ いとらん いどばた いぶきとらのお いろとりどり いんちき うんちく えいとく えっちらおっちら えぼしどり えんとつ おおくろむくどりもどき おおみずなぎどり おかとらのお おしどり おっと おっとせい おっとっと おどりこ おどりこそう おどろおどろしい おどろき おながどり おにいとまきえい おんち かすとり かつおどり かとり かまとろ からふとししゃも からふとます からふとらいちょう かりとり かわみどり かんじき かんじる かんちく かんとく かんどく がっちり きじとら きどり きみどり きんとき くまどり くろうたどり けいどろ けんち けんとく げんじぼたる げんちじん こあにちどり こうのとり こちどり こっち ことどり ことら ことり このはどり こばしちどり こまどり こむくどり こんちくしょう さきどり さとる さるとりいばら さんじげん さんとく ざっと しみとり しゃくとりむし しろうと しろちどり しんじ しんとく しんど じょうと すいぜんじのり すなどりねこ ずあおあとり せいようとねりこ せんちこがね だいとく だいもんじそう だんじり だんちく だんどり ちちゅうかいみどりがに ちどり ちどりそう ちどりのき ちょっと ちんちろりん つつどり つのめどり つばめちどり てんじくだい てんじくねずみ とくとく とどろき とばっちり とりとり とんちき とんと とんとろ どくとかげ どしんどしん どすんどすん どろどろ なんと なんとか にしおおちどり にほんじか にわとり ねぎとろ ねっちり のどあかはちどり はえとりぐさ はえとりぐも はえとりそう はちどり はなうど はなとらのお はまちどり はれんち はんどく ばっちぐー ばっちこい ばっちし ばっちり ひくいどり ひとりが ひとりごと ひとりしずか ひとりまけ ひどりがも ひのとり ひめはちどり ひやりはっと ひゅーどろどろ ひよどり ひよどりばな ひんじも ぴーちくぱーちく ふともも ふんどし ぶっちぎり へどろ ほうとく ほくと ほくとのけん ほしむくどり ほんと ぼとり ぽとり まどり まんじる みずなぎどり みとりず みどり みどりいがい みどりつばめ みどりふぐ みどりむし みやこどり むくどり むくどりもどき むしとりすみれ めだいちどり めんどり もうどくふきやがえる もっと やきとり やしどり やっとこ やどりぎ やどりぎつぐみ やどりばえ やどりばち やまどり ゆきどり よいとまけ よつばひよどり わたりどり'.split(' '));
+  // 英語で ch・j で終わる語の終わり（ランチ、チャレンジ、ステージ…）。CMU 発音辞書と突き合わせて、本物の母音に当たらない形だけを残した
+  const CH = new Set('れんじ ちぇんじ りべんじ あべんじ ぽんじ うんじ りんじ ひんじ ぐらんじ ふらんじ じょーじ めーじ ぺーじ てーじ せーじ れーじ げーじ さーじ けーじ ねーじ ちゃーじ らーじ えーじ べーじ でーじ ぱーじ ふぉーじ ふぁーじ なーじ ごーじ れんち らんち ぱんち べんち ぴんち いんち りんち ばんち ぽんち ふぃんち うぃんち ろーんち ろんち びーち さーち ぴーち りーち こーち まーち とーち ろーち ちゃーち ぱーち たーち ぽーち'.split(' '));
+  // 英語で t・d の後に本物の母音がある形（-toria、-topia、-tology、storage、tolerance と、domain・document・tomato などの語の頭）
+  const REAL = /^(?:とぴあ|とろじ|とれらん|とれーじ|とまと|とぴっく|とぽろじ|とかげ|どめいん|どきゅめん|どく[たと]|どぐま|どこも|どみ[のにな])/;
+  const LETTER = { a: 'えー|えい', b: 'びー', c: 'しー', d: 'でぃー|でー', e: 'いー', f: 'えふ', g: 'じー|げー', h: 'えいち|えっち', i: 'あい', j: 'じぇい|じぇー', k: 'けー|けい', l: 'える', m: 'えむ', n: 'えぬ', o: 'おー|おう', p: 'ぴー', q: 'きゅー', r: 'あーる', s: 'えす', t: 'てぃー|てー', u: 'ゆー', v: 'ぶい', w: 'だぶりゅー?|だぶる', x: 'えっくす', y: 'わい', z: 'ぜっと|ずぃー' };
+  const LOAN = /[ァ-ヶA-Za-zＡ-Ｚａ-ｚ]/, LATIN = /[A-Za-zＡ-Ｚａ-ｚ]/, ENDCH = /(?:ch|ge|j)s?(?![a-z])/i; // 英字の綴りが ch・ge で終わるか（Mr.Children の チ を飛ばさないため）
+
+  // 表記のカタカナ・英字の部分が、読みのどこにあたるか。かたまりごとに番号を振る。英字は 50、カタカナで書いた日本語は 100 を足す
+  function loan(y, s) {
+    const mask = new Uint8Array(y.length); let at = 0, no = 0;
+    for (const run of s.match(/[ァ-ヶー]+/g) || []) {
+      const h = hira(run), i = y.indexOf(h, at);
+      if (i < 0) continue;
+      mask.fill(NATIVE.has(h) ? 100 + ++no : ++no, i, i + h.length); at = i + h.length;
+    }
+    if (LATIN.test(s)) {
+      // かなの部分は読みにそのまま出る。漢字や数字のとなりの英字は、アルファベットの読みのときだけ場所が決まる
+      const t = s.normalize('NFKC').match(/[A-Za-z]+(?:[^A-Za-zぁ-ゖァ-ヶー一-龠々〇\d]+[A-Za-z]+)*|[ァ-ヶー]+|[ぁ-ゖ]+|[一-龠々〇\d]+/g) || [], kana = x => x === undefined || /^[ぁ-ゖァ-ヶー]/.test(x), latin = [];
+      const re = t.map((x, i) => {
+        if (kana(x)) return hira(x);
+        if (!LATIN.test(x)) return '.+?';
+        latin.push(i); return kana(t[i - 1]) && kana(t[i + 1]) ? '(.+?)' : '(' + [...x.toLowerCase()].filter(c => LETTER[c]).map(c => `(?:${LETTER[c]})`).join('') + ')';
+      }).join('');
+      const hit = new RegExp('^' + re.replace(/(^|\))([^()]*)(?=\(|$)/g, '$1($2)') + '$').exec(y);
+      if (hit) { let p = 0, k = 0; for (const g of hit.slice(1)) { if (k++ % 2) mask.fill(50 + ++no, p, p + g.length); p += g.length; } }
+    }
     return mask;
   }
-  function weak(m, y, s) {
-    const out = [], mask = kataMask(y, s); let p = 0, prev = -9;
-    const lastV = m.reduce((a, x, i) => x.v ? i : a, -1), firstV = m.findIndex(x => x.v);
-    m.forEach((x, i) => {
-      const kata = mask[p]; p += x.k.length;
-      if (!x.v || i === firstV || i === lastV || x.k.length > 1) return;
-      const nx = m[i + 1], long = nx && !nx.v && nx.k !== 'ん' && nx.k !== 'っ';
-      if (long || !nx) return;
-      const after = nx.k === 'っ' ? m[i + 2] : nx;
-      const dev = DEV.has(x.k) && after && VOICELESS.has(after.k[0]) && prev !== i - 1; // 無声化は2つ続けては起きにくい
-      if (dev || (kata && INS.has(x.k)) || (kata && x.k === 'め' && nx.k === 'ん' && m[i + 2] && m[i + 2].k === 'と')) { out.push(i); if (dev) prev = i; }
-    });
-    return out;
+
+  // t・d の後に足された「お」か。ts も ds も無い日本語の ト・ド と、英語で本物の母音がある所は除く
+  function added(m, i, pos, y, same) {
+    const x = m[i].k, p = m[i - 1].k, nx = m[i + 1], n = nx.k[0], n2 = m[i + 2] ? m[i + 2].k : '';
+    if ('あいえお'.includes(n) || (n === 'う' && nx.k.length < 2) || 'とど'.includes(p)) return 0;                       // 後ろが母音、ト・ド の続き
+    const ra = 'らりるれろ'.includes(n) && same(i + 1);
+    if (!(x === 'と' ? 'っんーいうすくぷふ' : 'っんーいうる').includes(p) && !ra) return 0;                                 // 前後の音の条件
+    if ('なにぬねの'.includes(n) && same(i + 1) && 'んすくる'.includes(p)) return 0;                                      // アントニオ、エストニア
+    if (p === 'ー' && i > 1 && m[i - 2].k === 'お' || p === 'ふぉ') return 0;                                            // auto、photo
+    if (p === 'ん' && i > 1 && m[i - 2].k === 'い' && (i === 2 || !same(i - 3))) return 0;                                // India
+    if (x === 'と' && p !== 'す' && nx.k === 'り' && (n2 === 'あ' || n2 === 'お')) return 0;                              // -toria、-torial
+    if (x === 'と' && nx.k === 'す' && same(i + 1) && !same(i + 2)) return 0;                                           // toss、サントス
+    if (REAL.test(y.slice(pos[i], pos[i] + 6)) && same(i + 1) && !(p === 'す' && nx.k === 'ろ')) return 0;
+    return ra && nx.k === 'る' ? 2 : 1;                                                                                 // トル・ドル は「ゆるめ」だけ
   }
-  // その言葉の読み方の候補。0番はそのまま、あとは えい を割ったもの・弱い音を飛ばしたもの（3つまで）
-  function forms(y, s) {
-    const out = [], seen = new Set();
-    for (const split of y.includes('い') ? [false, true] : [false]) {
-      const m = morae(y, split), w = weak(m, y, s);
-      const put = drop => { let v = ''; m.forEach((x, i) => { if (x.v && !drop.includes(i)) v += x.v; }); if (v.length > 1 && !seen.has(v)) { seen.add(v); out.push({ v, drop, split }); } };
-      put([]);
-      for (let i = 0; i < w.length; i++) { put([w[i]]); }
-      for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { put([w[i], w[j]]); if (w.length < 5) for (let k = j + 1; k < w.length; k++) put([w[i], w[j], w[k]]); }
-    }
-    return out;
-  }
-  const maybe = r => /[きくしすちつひふぴぷ][っ]?[かきくけこさしすせそたちつてとはひふへほぱぴぷぺぽ]/.test(r.y) || /[クスツヌフムルグズブプ]|メント/.test(r.s);
-  const SOFT = { uo: .5, ou: .5, ie: .6, ei: .6 };
-  const row = new Float32Array(64), prev = new Float32Array(64);
-  function dist(a, b) {
-    const n = a.length, m = b.length;
-    for (let j = 0; j <= m; j++) prev[j] = j;
-    for (let i = 1; i <= n; i++) {
-      row[0] = i;
-      for (let j = 1; j <= m; j++) {
-        const s = a[i - 1] === b[j - 1] ? 0 : (SOFT[a[i - 1] + b[j - 1]] || 1);
-        row[j] = Math.min(prev[j - 1] + s, prev[j] + 1, row[j - 1] + 1);
+
+  // 弱い音の一覧。cost は飛ばしたときの減点、loose は「ゆるめ」だけで使うもの
+  function marks(m, y, s, mask) {
+    const out = [], pos = []; let p = 0, prev = -9;
+    for (const x of m) { pos.push(p); p += x.k.length; }
+    const firstV = m.findIndex(x => x.v); let lastV = m.length - 1; while (lastV > 0 && !m[lastV].v) lastV--;
+    for (let i = firstV + 1; i < lastV; i++) {
+      const x = m[i], nx = m[i + 1];
+      if (!x.v || (!nx.v && nx.k !== 'ん' && nx.k !== 'っ')) continue;                       // 伸ばす音は飛ばさない
+      const id = mask ? mask[pos[i]] : 0, same = j => j >= 0 && j < m.length && mask[pos[j]] === id, after = nx.k === 'っ' ? m[i + 2] : nx;
+      // 無声化は、続けては起きないものとする
+      if (DEV.has(x.k) && after && VOICELESS.has(after.k[0]) && prev !== i - 1) { out.push({ i, cost: 4 }); prev = i; continue; }
+      if (x.k === 'い' && nx.v && m[i - 1].v && 'aou'.includes(m[i - 1].v)) { out.push({ i, cost: 4 }); continue; }
+      if (!id) continue;
+      if (INS.has(x.k) && !(nx.k === 'っ' && same(i + 1))) { out.push({ i, cost: 4 }); continue; }
+      if (x.k === 'め' && nx.k === 'ん' && m[i + 2] && m[i + 2].k === 'と') { out.push({ i, cost: 4 }); continue; }
+      if (id > 100 || !same(i - 1) || !nx.v) continue;
+      const pv = m[i - 1].k, n2 = i + 2 < m.length ? m[i + 2].k : '';
+      if (x.k === 'しゅ' && pv === 'っ') { out.push({ i, cost: 6 }); continue; }
+      if (x.k === 'と' || x.k === 'ど') { const a = added(m, i, pos, y, same); if (a) { out.push({ i, cost: 6, loose: a > 1 }); continue; } }
+      if ((x.k === 'ち' || x.k === 'じ') && !'あいうえおやゆよ'.includes(nx.k[0]) && (id < 50 || ENDCH.test(s.normalize('NFKC')))) {
+        const e = pos[i] + 1;
+        if (pv === 'っ' || ((pv === 'ん' || pv === 'ー') && [3, 4, 5].some(l => l <= e && CH.has(y.slice(e - l, e))))) { out.push({ i, cost: 6 }); continue; }
       }
-      prev.set(row);
+      // r・l・n の前で消える弱い母音（バッテリー、ミネラル、ディファレント、カメラ、チョコレート）
+      if (!same(i + 1)) continue;
+      if ((nx.k === 'り' && n2 === 'ー' && 'てともみばさぼた'.includes(x.k)) || (nx.k === 'ら' && n2 === 'る' && x.k !== 'い')
+        || ((nx.k === 'れ' || nx.k === 'ら') && n2 === 'ん' && m[i + 3] && 'とす'.includes(m[i + 3].k) && !'ばいかあ'.includes(x.k))
+        || (x.k === 'め' && nx.k === 'ら' && pv === 'か') || (x.k === 'こ' && nx.k === 'れ' && n2 === 'ー' && pv === 'ちょ')) out.push({ i, cost: 8, loose: true });
     }
-    return prev[m];
+    return out;
   }
-  const head = (a, b) => { let i = 0; const n = Math.min(a.length, b.length); while (i < n && a[i] === b[i]) i++; return i; };
-  const tail = (a, b) => { let i = 0; const n = Math.min(a.length, b.length); while (i < n && a[a.length - 1 - i] === b[b.length - 1 - i]) i++; return i; };
+  const weak = (m, y, s, loose) => marks(m, y, s, s && LOAN.test(s) ? loan(y, s) : null).filter(x => loose || !x.loose).map(x => x.i);
+
+  // その言葉の読み方の候補。0番はそのまま、あとは えい を割ったもの・弱い音を飛ばしたもの（3つまで）。loose なら「ゆるめ」だけの読み方を後ろに足す
+  function forms(y, s, loose) {
+    const mask = s && LOAN.test(s) ? loan(y, s) : null, out = [], seen = new Set(), all = (EI.test(y) ? [false, true] : [false]).map(split => { const m = morae(y, split); return { split, m, w: marks(m, y, s, mask) }; });
+    const put = (a, d) => { const drop = d.map(x => x.i), v = line(a.m, drop); if (v.length > 1 && !seen.has(v)) { seen.add(v); out.push({ v, drop, split: a.split, cost: d.reduce((q, x) => q + x.cost, 0), loose: d.some(x => x.loose) }); } };
+    for (const a of all) go(a, a.w.filter(x => !x.loose));
+    if (loose) for (const a of all) if (a.w.some(x => x.loose)) go(a, a.w);
+    function go(a, w) {
+      put(a, []);
+      for (let i = 0; i < w.length; i++) put(a, [w[i]]);
+      for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { put(a, [w[i], w[j]]); if (w.length < 6) for (let k = j + 1; k < w.length; k++) put(a, [w[i], w[j], w[k]]); }
+    }
+    return out;
+  }
+  const GLIDE = new RegExp(`[${ROW.a}${ROW.o}${ROW.u}]い.`);
+  const maybe = r => LOAN.test(r.s) || /(?:[きくしすちつひふぴぷ]|[しちき]ゅ)っ?[かきくけこさしすせそたちつてとぱぴぷぺぽ]/.test(r.y) || GLIDE.test(r.y);
+
+  // ---- 比べ方 ----
+  const N = new Uint8Array(128), W = new Float32Array(128);   // 母音の番号と、余ったときの重さ
+  [...'aiueo'].forEach((c, i) => { const a = c.charCodeAt(0), b = a - 32; N[a] = N[b] = i; W[a] = c === 'i' || c === 'u' ? .5 : 1; W[b] = 1.3; });
+  const SUB = new Float32Array(25).fill(1.4);
+  for (let i = 0; i < 5; i++) SUB[i * 6] = 0;
+  SUB[2 * 5 + 4] = SUB[4 * 5 + 2] = SUB[1 * 5 + 3] = SUB[3 * 5 + 1] = .7;
+  const G = Array.from({ length: 65 }, () => new Float32Array(65));
+  function fill(a, b) {
+    const n = a.length, m = b.length;
+    for (let j = 1; j <= m; j++) G[0][j] = G[0][j - 1] + W[b.charCodeAt(j - 1)];
+    for (let i = 1; i <= n; i++) {
+      const x = a.charCodeAt(i - 1), wx = W[x], nx = N[x] * 5, up = G[i - 1], row = G[i];
+      row[0] = up[0] + wx;
+      for (let j = 1; j <= m; j++) { const z = b.charCodeAt(j - 1); row[j] = Math.min(up[j - 1] + SUB[nx + N[z]], up[j] + wx, row[j - 1] + W[z]); }
+    }
+    return G[n][m];
+  }
+  const eq = (a, i, b, j) => N[a.charCodeAt(i)] === N[b.charCodeAt(j)];
+  // b のどの母音が a と合っているか
+  function paired(a, b) {
+    fill(a, b); const on = Array(b.length).fill(false); let i = a.length, j = b.length;
+    while (i && j) {
+      const v = G[i][j], same = eq(a, i - 1, b, j - 1);
+      if (Math.abs(v - G[i - 1][j - 1] - (same ? 0 : SUB[N[a.charCodeAt(i - 1)] * 5 + N[b.charCodeAt(j - 1)]])) < 1e-4) { if (same) on[j - 1] = true; i--; j--; }
+      else if (Math.abs(v - G[i - 1][j] - W[a.charCodeAt(i - 1)]) < 1e-4) i--; else j--;
+    }
+    return on;
+  }
 
   function consBonus(qm, ey) {
     const e = morae(ey, false).filter(x => x.v), q = qm.filter(x => x.v);
@@ -112,28 +213,27 @@
   }
   // 言葉の長さ。ふつうの音は1、「ん・っ・ー」と伸ばしは半分で数える
   const beats = y => morae(y, false).reduce((a, m) => a + (m.v ? 1 : .5), 0);
-  // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数
-  function match(qv, ev) {
-    const n = qv.length, m = ev.length, h = head(qv, ev), t = tail(qv, ev);
-    const S = 1 - dist(qv, ev) / Math.max(n, m);
-    const T = Math.min(5, n), H = Math.min(3, n);
-    return { h, t, base: 40 * S + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H };
-  }
+  // 「きっちり」で許す、途中のずれの合計。母音が6つまでの言葉は1音分、それより長い言葉は母音が1つ増えるごとに半音分ずつ足す
+  const allow = y => Math.max(1, (morae(y, false).filter(x => x.v).length - 4) / 2);
 
-  // リストを少しずつ足せるように、空の db に add していく
-  const create = () => ({ rows: [], idx: {}, map: new Map(), L: 1 });
+  // リストを少しずつ足せるように、空の db に add していく。idx は最後の2母音（25通り）ごとの語の番号
+  const tail = v => N[v.charCodeAt(v.length - 2)] * 5 + N[v.charCodeAt(v.length - 1)];
+  const create = () => ({ rows: [], idx: Array.from({ length: 25 }, () => []), map: new Map(), L: 1 });
   function add(db, rows) {
-    const idx = db.idx, M = db.map, share = new Map();
+    const { idx, map: M } = db, one = new Map(), many = new Map();
     for (const r of rows) {
       const i = db.rows.push(r) - 1, old = M.get(r.s);
       if (old === undefined || r.f > db.rows[old].f) M.set(r.s, i);
       if (r.s.length > db.L) db.L = Math.min(24, r.s.length);
-      // vs: 読み方の候補の母音列。0番がそのまま
-      r.vs = maybe(r) ? forms(r.y, r.s).map(x => x.v) : r.y.includes('い') ? [...new Set([vowels(r.y, false), vowels(r.y, true)])] : [vowels(r.y, false)];
-      const key = r.vs.join(), same = share.get(key); // 同じ母音列は1つを使い回してメモリを減らす
-      if (same) r.vs = same; else share.set(key, r.vs);
-      const keys = new Set(r.vs.filter(v => v.length > 1).map(v => v.slice(-2)));
-      for (const k of keys) (idx[k] = idx[k] || []).push(i);
+      // vs.v: 読み方の候補の母音列。0番がそのまま、n番から後ろは「ゆるめ」だけ。vs.b: 長さ。同じものは1つを使い回してメモリを減らす
+      const v0 = vowels(r.y, false), b = size, v = [v0]; let n = 1, vs;
+      if (maybe(r)) { for (const x of forms(r.y, r.s, true)) if (x.v !== v0) { v.push(x.v); if (!x.loose) n++; } }
+      else if (EI.test(r.y)) { const u = vowels(r.y, true); if (u !== v0) { v.push(u); n++; } }
+      if (v.length > 1) { const k = v.join() + n + '/' + b; vs = many.get(k); if (!vs) many.set(k, vs = { v, n, b }); }
+      else { let k = one.get(v0); if (!k) one.set(v0, k = []); vs = k[b * 2]; if (!vs) k[b * 2] = vs = { v, n, b }; }
+      r.vs = vs;
+      let seen = 0;
+      for (const x of v) if (x.length > 1) { const e = tail(x); if (!(seen >> e & 1)) { seen |= 1 << e; idx[e].push(i); } }
     }
     return db;
   }
@@ -141,40 +241,45 @@
   function search(db, word, yomi, opt) {
     const o = Object.assign({ strict: true, names: true, places: true, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix', weak: true }, opt);
     const y = hira(yomi).replace(/[^ぁ-ゖー]/g, ''), qm = morae(y, false);
-    const qs = forms(y, word).filter(q => o.weak || !q.drop.length);
+    const qs = forms(y, word, !o.strict).filter(q => o.weak || !q.drop.length);
     if (!qs.length) return [];
     const seen = new Map(), endK = y.slice(-2), endC = word.slice(-1), end3 = y.slice(-3), endKanji = /[一-龠々]/.test(endC);
-    const len = beats(y), minR = o.strict ? .75 : .7; // 長さの比の下限。これより短い・長い言葉は出さない
+    const len = beats(y), minR = o.strict ? .75 : .7, limit = (o.gap || (o.strict ? allow(y) : 99)) + 1e-4; // 長さの比の下限と、ずれの上限
     for (const q of qs) {
-      const qv = q.v, n = qv.length, needH = o.strict ? Math.min(2, n - 1) : 1, needT = o.strict ? Math.min(3, Math.max(2, n - 1)) : 2;
-      for (const i of db.idx[qv.slice(-2)] || []) {
-        const r = db.rows[i];
-        if (r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L')) continue;
-        if (r.y === y || r.y.includes(y) || (r.y.length > 3 && y.includes(r.y))) continue;
-        // 「〜駅」「〜ギター」のように同じ言葉で終わるだけのものは外す
-        if (r.s.endsWith(endC) && (endKanji ? r.y.endsWith(endK) : r.y.endsWith(end3))) continue;
-        for (let j = 0; j < r.vs.length; j++) {
-          const ev = r.vs[j];
-          if (ev[0] !== qv[0] || ev.length < Math.max(2, n * .55, o.min) || ev.length > Math.min(n * 1.7 + 1, o.max)) continue;
-          if (ev[ev.length - 1] !== qv[n - 1] || ev[ev.length - 2] !== qv[n - 2]) continue;
-          const m = match(qv, ev);
-          if (m.h < needH || m.t < needT) continue;
-          const el = beats(r.y), ratio = Math.min(len, el) / Math.max(len, el);
-          if (ratio < minR) continue;
-          m.base -= 30 * (1 - ratio); // 長さが近いほど上に
-          const ef = j ? forms(r.y, r.s).find(f => f.v === ev) : null, ed = ef ? ef.drop.length : 0;
-          if (ed && !o.weak) continue;
-          m.base -= 4 * (ed + q.drop.length); // 飛ばした分だけ少し下げる
+      const qv = q.v, n = qv.length, T = Math.min(5, n), H = Math.min(3, n), lo = Math.max(2, n * .55, o.min), hi = Math.min(n * 1.7 + 1, o.max);
+      for (const i of o.rows || db.idx[tail(qv)]) {
+        const r = db.rows[i], ratio = Math.min(len, r.vs.b) / Math.max(len, r.vs.b);
+        if (ratio < minR || r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L')) continue;
+        const vs = r.vs.v, J = o.strict ? r.vs.n : vs.length; let fs = null, ok = false;
+        for (let j = 0; j < J; j++) {
+          const ev = vs[j], m = ev.length;
+          if (!eq(ev, 0, qv, 0) || m < lo || m > hi || Math.abs(m - n) > 2 * limit) continue;
+          if (!eq(ev, m - 1, qv, n - 1) || !eq(ev, m - 2, qv, n - 2)) continue;
+          const gap = fill(qv, ev);
+          if (gap > limit) continue;
+          if (!ok) {
+            if (r.y === y || r.y.includes(y) || (r.y.length > 3 && y.includes(r.y))) break;
+            // 「〜駅」「〜ギター」のように同じ言葉で終わるだけのものは外す
+            if (r.s.endsWith(endC) && (endKanji ? r.y.endsWith(endK) : r.y.endsWith(end3))) break;
+            ok = true;
+          }
+          let h = 1, t = 2; const top = Math.min(n, m);
+          while (h < top && eq(qv, h, ev, h)) h++;
+          while (t < top && eq(qv, n - 1 - t, ev, m - 1 - t)) t++;
+          const ef = j ? (fs = fs || forms(r.y, r.s, true)).find(f => f.v === ev) : null;
+          if (ef && ef.drop.length && !o.weak) continue;
+          // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に、飛ばした分だけ少し下に
+          const base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - ratio) - (ef ? ef.cost : 0) - q.cost;
           const old = seen.get(r);
-          if (!old || m.base > old.base) seen.set(r, { r, split: ef ? ef.split : false, drop: ef ? ef.drop : [], qdrop: q.drop, ...m });
+          if (!old || base > old.base) seen.set(r, { r, i, split: ef ? ef.split : false, drop: ef ? ef.drop : [], qdrop: q.drop, h, t, gap, base, qv, ev });
         }
       }
     }
-    let out = [...seen.values()];
+    let out = [...seen.values()]; const total = out.length;
     // 知られている言葉を上に。ただし「経営状況」のような普通すぎる語ばかりにならないよう頭打ちにする
     for (const x of out) x.rough = x.base + (o.sort === 'hard' ? 0 : Math.min(4.5, x.r.f) * 2.6 - (x.r.f < 5 ? (x.r.k === 'P' ? 7 : x.r.k === 'L' ? 5 : 0) : 0));
     out.sort((a, b) => b.rough - a.rough);
-    out = out.slice(0, 1200);
+    out = out.slice(0, Math.max(1200, o.limit));
     for (const x of out) { x.score = x.base + 5 * consBonus(qm, x.r.y); x.rank = x.score + x.rough - x.base; }
     if (o.sort === 'known') out.sort((a, b) => b.r.f - a.r.f || b.score - a.score); else out.sort((a, b) => b.rank - a.rank);
     // 似た終わり方ばかり並ばないように、同じ語尾は2つまで先に出す
@@ -185,7 +290,8 @@
       if ((endN[a] || 0) >= 2 || (endN[b] || 0) >= 2) { rest.push(x); continue; }
       endN[a] = (endN[a] || 0) + 1; endN[b] = (endN[b] || 0) + 1; first.push(x);
     }
-    return first.concat(rest).slice(0, o.limit);
+    const list = first.concat(rest).slice(0, o.limit); list.total = total;
+    return list;
   }
 
   // 漢字まじりの言葉の読みを、リストの語をつないで推定する
@@ -215,5 +321,5 @@
     }
     return rows;
   }
-  root.Rhyme = { hira, morae, vowels, weak, forms, beats, create, add, search, read, parseCsv };
+  root.Rhyme = { hira, morae, vowels, weak, forms, beats, allow, create, add, search, read, parseCsv, paired };
 })(globalThis);

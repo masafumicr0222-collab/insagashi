@@ -121,26 +121,26 @@ footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;c
 <details id="lic"><summary>単語データ：JMdict（EDRDG）、日本語版ウィキペディア、Mozc、NEologd、wordfreq ほか <u>出典とライセンス</u></summary><pre id="lictext">読み込み中</pre></details>
 </footer>
 
-<script src="engine.js"></script>
+<script src="engine.js?v={{版}}"></script>
 <script>
 {
 const $ = id => document.getElementById(id), KANA = { a: 'あ', i: 'い', u: 'う', e: 'え', o: 'お' };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('rhyme.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('rhyme.' + k, JSON.stringify(v)); } catch {} } };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 let id = 0, rid = 0, waiting = false, ready = 0, list = [], shown = 0, keep = store.get('keep', []), touched = false, sure = false, cur = { word: '', yomi: '' };
-const w = new Worker('worker.js');
+const w = new Worker('worker.js?v={{版}}');
 
 for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲かじいさん', '墾田永年私財法', '正々堂々', 'ハゲサラリーマン', '映画館内']) {
   const b = el('button', '', s); b.type = 'button'; b.onclick = () => { $('q').value = s; ask(); }; $('eg').append(b);
 }
 
 function strip(y) {
-  const m = Rhyme.morae(y, false), box = $('strip'), z = $('weak').checked ? Rhyme.weak(m, y, cur.word) : [];
+  const m = Rhyme.morae(y, false), box = $('strip'), z = $('weak').checked ? Rhyme.weak(m, y, cur.word, $('h2').checked) : [];
   box.replaceChildren(...m.map((x, i) => { const d = el('div', x.v ? x.v.toUpperCase() + (z.includes(i) ? ' z' : '') : 'n'); d.append(el('span', '', x.k)); if (x.v) d.append(el('small', '', z.includes(i) ? '弱' : KANA[x.v])); return d; }));
   box.style.setProperty('--fs', `clamp(13px,${(58 / Math.max(6, m.length)).toFixed(1)}vw,38px)`);
   box.setAttribute('aria-label', '母音の並び ' + m.filter(x => x.v).map(x => KANA[x.v]).join('・'));
 }
-function rule() { $('rule').textContent = ($('h1').checked ? '先頭2音と最後3音の母音が合う言葉だけを出します' : '先頭1音と最後2音の母音が合えば出します') + ($('weak').checked ? '。しま模様や点線の音は、弱く読んで飛ばせる音です' : ''); }
+function rule() { $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${Rhyme.allow(cur.yomi)}音分までの言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + ($('weak').checked ? '。しま模様や点線の音は、弱く読んで飛ばせる音です' : ''); }
 
 // 言葉 → 読み → 検索
 function ask() {
@@ -154,9 +154,8 @@ const saved = ['known', 'sort', 'names', 'places', 'weak', 'h2'];
 const val = e => e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value;
 function wide() { if (+$('known').value === 0) w.postMessage({ type: 'wide' }); }
 function find() {
-  rule(); wide();
+  cur.yomi = Rhyme.hira($('yomi').value.trim()); strip(cur.yomi); rule(); wide();
   for (const k of saved) store.set(k, val($(k)));
-  cur.yomi = Rhyme.hira($('yomi').value.trim()); strip(cur.yomi);
   if (!ready || !cur.yomi) return;
   w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, weak: $('weak').checked, limit: 400 } });
 }
@@ -168,11 +167,12 @@ function draw(n) {
     const M = Rhyme.morae(x.y, x.split), D = x.drop, N = M.filter((k, j) => k.v && !D.includes(j)).length; let i = 0;
     M.forEach((k, j) => {
       if (D.includes(j)) { m.append(el('span', 'z', k.k)); return; }
-      const on = k.v && (i < x.h || i >= N - x.t); m.append(el('span', on ? 'c ' + k.v.toUpperCase() : '', k.k)); if (k.v) i++;
+      const on = k.v && x.on[i]; m.append(el('span', on ? 'c ' + k.v.toUpperCase() : '', k.k)); if (k.v) i++;
     });
     a.append(el('div', 'w', x.s), m);
-    const all = x.h === N && x.t === N;
+    const all = x.h === N && x.t === N && !x.gap;
     p.append(el('b', '', all ? '全部一致' : `最後${x.t}音`), all ? `${N}音` : `先頭${x.h}音`);
+    if (x.gap) p.append(el('br'), `ずれ${x.gap}`);
     b.type = 'button'; b.setAttribute('aria-label', x.s + 'をためる'); b.setAttribute('aria-pressed', keep.includes(x.s)); b.dataset.s = x.s;
     b.onclick = () => { keep = keep.includes(x.s) ? keep.filter(k => k !== x.s) : [...keep, x.s]; kept(); };
     li.append(a, p, b); ul.append(li);

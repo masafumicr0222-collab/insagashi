@@ -8,7 +8,7 @@ data/jmdict-added.csv 更新のときに JMdict から足した語。自動で�
 data/slang.csv        スラングとミーム（word,yomi,known）。手で足すのはここ。known は省略すると 40
 data/slang-candidates.txt  ネット用語辞書に新しく載った語の候補。自動では単語リストに入らない
 """
-import argparse, collections, csv, datetime, gzip, io, json, math, os, re, shutil, tarfile, urllib.request
+import argparse, collections, csv, datetime, gzip, hashlib, io, json, math, os, re, shutil, tarfile, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -149,9 +149,10 @@ def write_site(rows, meta):
         rs.sort(key=lambda r: -r['f'])
         (OUT / f'words-{i}.csv').write_text('word,yomi,known,kind\n' + ''.join(f"{r['w']},{'' if hira(r['w']) == r['y'] else r['y']},{r['f']},{r['k']}\n" for r in rs), encoding='utf8')
     man = str(len(rows) // 10000)
+    ver = hashlib.sha256(b''.join((OUT / n).read_bytes() for n in ('engine.js', 'worker.js'))).hexdigest()[:8]   # プログラムを変えたときだけ変わる番号
     for name in ('index.html', 'licenses.txt'):
         p = OUT / name; t = p.read_text(encoding='utf8')
-        for a, b in (('{{語数}}', man), ('{{JMdict版}}', meta['jmdict']), ('{{更新日}}', meta['updated'])): t = t.replace(a, b)
+        for a, b in (('{{語数}}', man), ('{{版}}', ver), ('{{JMdict版}}', meta['jmdict']), ('{{更新日}}', meta['updated'])): t = t.replace(a, b)
         p.write_text(t, encoding='utf8')
 
 
