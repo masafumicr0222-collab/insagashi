@@ -366,15 +366,10 @@
     out = out.slice(0, Math.max(1200, o.limit));
     for (const x of out) { x.score = x.base + 5 * consBonus(qm, say(x.r.y, x.r.s)); x.rank = x.score + x.rough - x.base; }
     if (o.sort === 'known') out.sort((a, b) => b.r.f - a.r.f || b.score - a.score); else out.sort((a, b) => b.rank - a.rank);
-    // 似た終わり方ばかり並ばないように、同じ語尾は2つまで先に出す
-    const endN = {}, readN = {}, first = [], rest = [];
-    for (const x of out) {
-      if (readN[x.r.y] || readN['=' + x.r.s]) continue; readN[x.r.y] = readN['=' + x.r.s] = 1;
-      const a = x.r.s.slice(-2), b = 'y' + x.r.y.slice(-3);
-      if ((endN[a] || 0) >= 2 || (endN[b] || 0) >= 2) { rest.push(x); continue; }
-      endN[a] = (endN[a] || 0) + 1; endN[b] = (endN[b] || 0) + 1; first.push(x);
-    }
-    const list = first.concat(rest).slice(0, o.limit); list.total = total;
+    // 同じ読み・同じ表記は1つだけ出す
+    const readN = {}, first = [];
+    for (const x of out) { if (readN[x.r.y] || readN['=' + x.r.s]) continue; readN[x.r.y] = readN['=' + x.r.s] = 1; first.push(x); }
+    const list = first.slice(0, o.limit); list.total = total;
     return list;
   }
 
