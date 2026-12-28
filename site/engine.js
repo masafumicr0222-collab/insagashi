@@ -1,12 +1,14 @@
 // 韻エンジン: 読み仮名 → 母音の並び → 点数
 // 数えない拍: ん・っ・ー と、同じ母音の伸ばし（ああ・いい・うう・ええ・おお・おう）。えい は「えー」と「え・い」の両方で試す
 // 「思う」の う（動詞の終わり）と「子牛・足の裏」の う（次の言葉の頭）は、お の後でも、伸ばしと う の両方で試す。「言う」は「ゆう」と読み、この う も両方で試す
-// 弱い音（飛ばしても踏める音）は次の5つ。先頭と最後の拍は飛ばさない
-//   1. 無声化: か・さ・た・は・ぱ行の「い段・う段」と しゅ・ちゅ・きゅ で、すぐ後ろが か・さ・た・ぱ行（っ をはさんでもよい）
-//   2. 外来語でカタカナに直すとき足された母音: う（ク・ス・ル など）、い（チ・ジ）、ッ の後の シュ。英字で書く部分も外来語とみなす
-//   3.「ゆるめ」だけ（英語らしく発音したときに消える音）: 足された お（ト・ド）と、「メント」のメ
-//   4. 二重母音（あい・おい・うい）の い。ん・っ・ー と同じ特殊拍なので、飛ばした読みも試す
-//   5.「ゆるめ」だけ: 〜リー・〜ラル などの前で消える母音
+// 飛ばせる音は次の6種類（DROPS）。どれを飛ばすかは、ページの「飛ばす音を選ぶ」で「きっちり」と「ゆるめ」のそれぞれに決められる。先頭と最後の拍は飛ばさない
+//   iki: 息だけになる音（無声化）。か・さ・た・は・ぱ行の「い段・う段」と しゅ・ちゅ・きゅ で、すぐ後ろが か・さ・た・ぱ行（っ をはさんでもよい）。は行の前では、ほとんど起きない
+//   ai:  二重母音（あい・おい・うい）の い。ん・っ・ー と同じ特殊拍なので、飛ばした読みも試す
+//   u:   カタカナのウ段（ク・ス・ル・プ など）で、iki でないもの。英語には無い母音のことが多い。英字で書く部分もカタカナとみなす
+//   ji:  カタカナの チ・ジ と、ッ の後の シュ。同じく、英語には無い母音
+//   to:  カタカナの ト・ド。同じく、英語には無い母音
+//   e:   英語では弱い母音。「メント」のメ、〜リー・〜ラル などの前の母音
+// はじめの設定は、「きっちり」がカタカナ発音（iki と ai だけ飛ばす）、「ゆるめ」が英語っぽい発音（全部飛ばす）
 // 途中のずれの重さ: 余った い・う は 0.5、あ・え・お は 1、ん・っ・伸ばし付きの音は 1.3。別の母音に替わると 1.4（お↔う と え↔い は 0.7）
 (function (root) {
   const ROW = {
@@ -138,7 +140,9 @@
     return o + LOW[p];
   }
 
-  // ---- 弱い音 ----
+  // ---- 飛ばせる音 ----
+  const DROPS = { iki: 1, ai: 2, u: 4, ji: 8, to: 16, e: 32 };           // 足し合わせて、飛ばす種類の組にする
+  const drops = strict => strict ? DROPS.iki | DROPS.ai : 63;             // はじめの設定
   const VOICELESS = new Set('かきくけこさしすせそたちつてとぱぴぷぺぽ'), DEV = new Set(['き', 'く', 'し', 'す', 'ち', 'つ', 'ひ', 'ふ', 'ぴ', 'ぷ', 'しゅ', 'ちゅ', 'きゅ']), INS = new Set('くすつぬふむるぐずぶぷ');
   // カタカナで書く日本語（ミドリ、ニワトリ…）。同じ読みのひらがなの語が JMdict にあり、外来語の見出しが無いもの。ト・ド などの決まりを使わない
   const NATIVE = new Set('あおいとり あおみどろ あきんど あとり あなどり あなどる あほうどり あまどり あまやどり あんじ いいとも いそひよどり いたどり いとざくら いとしゃじん いとすぎ いととんぼ いとひきいわし いとひきふえだい いとまきひとで いとまきふぐ いとみみず いとめ いとらん いどばた いぶきとらのお いろとりどり いんちき うんちく えいとく えっちらおっちら えぼしどり えんとつ おおくろむくどりもどき おおみずなぎどり おかとらのお おしどり おっと おっとせい おっとっと おどりこ おどりこそう おどろおどろしい おどろき おながどり おにいとまきえい おんち かすとり かつおどり かとり かまとろ からふとししゃも からふとます からふとらいちょう かりとり かわみどり かんじき かんじる かんちく かんとく かんどく がっちり きじとら きどり きみどり きんとき くまどり くろうたどり けいどろ けんち けんとく げんじぼたる げんちじん こあにちどり こうのとり こちどり こっち ことどり ことら ことり このはどり こばしちどり こまどり こむくどり こんちくしょう さきどり さとる さるとりいばら さんじげん さんとく ざっと しみとり しゃくとりむし しろうと しろちどり しんじ しんとく しんど じょうと すいぜんじのり すなどりねこ ずあおあとり せいようとねりこ せんちこがね だいとく だいもんじそう だんじり だんちく だんどり ちちゅうかいみどりがに ちどり ちどりそう ちどりのき ちょっと ちんちろりん つつどり つのめどり つばめちどり てんじくだい てんじくねずみ とくとく とどろき とばっちり とりとり とんちき とんと とんとろ どくとかげ どしんどしん どすんどすん どろどろ なんと なんとか にしおおちどり にほんじか にわとり ねぎとろ ねっちり のどあかはちどり はえとりぐさ はえとりぐも はえとりそう はちどり はなうど はなとらのお はまちどり はれんち はんどく ばっちぐー ばっちこい ばっちし ばっちり ひくいどり ひとりが ひとりごと ひとりしずか ひとりまけ ひどりがも ひのとり ひめはちどり ひやりはっと ひゅーどろどろ ひよどり ひよどりばな ひんじも ぴーちくぱーちく ふともも ふんどし ぶっちぎり へどろ ほうとく ほくと ほくとのけん ほしむくどり ほんと ぼとり ぽとり まどり まんじる みずなぎどり みとりず みどり みどりいがい みどりつばめ みどりふぐ みどりむし みやこどり むくどり むくどりもどき むしとりすみれ めだいちどり めんどり もうどくふきやがえる もっと やきとり やしどり やっとこ やどりぎ やどりぎつぐみ やどりばえ やどりばち やまどり ゆきどり よいとまけ よつばひよどり わたりどり'.split(' '));
@@ -186,7 +190,7 @@
     return 1;
   }
 
-  // 弱い音の一覧。cost は飛ばしたときの減点、loose は「ゆるめ」だけで使うもの
+  // 飛ばせる音の一覧。cost は飛ばしたときの減点、kind は種類
   function marks(m, y, s, mask) {
     const out = [], pos = []; let p = 0, prev = -9;
     for (const x of m) { pos.push(p); p += x.k.length; }
@@ -196,42 +200,48 @@
       if (!x.v || (!nx.v && nx.k !== 'ん' && nx.k !== 'っ')) continue;                       // 伸ばす音は飛ばさない
       const id = mask ? mask[pos[i]] : 0, same = j => j >= 0 && j < m.length && mask[pos[j]] === id, after = nx.k === 'っ' ? m[i + 2] : nx;
       // 無声化は、続けては起きないものとする
-      if (DEV.has(x.k) && after && VOICELESS.has(after.k[0]) && prev !== i - 1) { out.push({ i, cost: 4 }); prev = i; continue; }
-      if (x.k === 'い' && nx.v && m[i - 1].v && 'aou'.includes(m[i - 1].v)) { out.push({ i, cost: 4 }); continue; }
+      if (DEV.has(x.k) && after && VOICELESS.has(after.k[0]) && prev !== i - 1) { out.push({ i, cost: 4, kind: DROPS.iki }); prev = i; continue; }
+      if (x.k === 'い' && nx.v && m[i - 1].v && 'aou'.includes(m[i - 1].v)) { out.push({ i, cost: 4, kind: DROPS.ai }); continue; }
       if (!id) continue;
-      if (INS.has(x.k) && !(nx.k === 'っ' && same(i + 1))) { out.push({ i, cost: 4 }); continue; }
-      if (x.k === 'め' && nx.k === 'ん' && m[i + 2] && m[i + 2].k === 'と') { out.push({ i, cost: 4, loose: true }); continue; }
+      if (INS.has(x.k) && !(nx.k === 'っ' && same(i + 1))) { out.push({ i, cost: 4, kind: DROPS.u }); continue; }
+      if (x.k === 'め' && nx.k === 'ん' && m[i + 2] && m[i + 2].k === 'と') { out.push({ i, cost: 4, kind: DROPS.e }); continue; }
       if (id > 100 || !same(i - 1) || !nx.v) continue;
       const pv = m[i - 1].k, n2 = i + 2 < m.length ? m[i + 2].k : '';
-      if (x.k === 'しゅ' && pv === 'っ') { out.push({ i, cost: 6 }); continue; }
-      if (x.k === 'と' || x.k === 'ど') { if (added(m, i, pos, y, same)) { out.push({ i, cost: 6, loose: true }); continue; } }
+      if (x.k === 'しゅ' && pv === 'っ') { out.push({ i, cost: 6, kind: DROPS.ji }); continue; }
+      if (x.k === 'と' || x.k === 'ど') { if (added(m, i, pos, y, same)) { out.push({ i, cost: 6, kind: DROPS.to }); continue; } }
       if ((x.k === 'ち' || x.k === 'じ') && !'あいうえおやゆよ'.includes(nx.k[0]) && (id < 50 || ENDCH.test(s.normalize('NFKC')))) {
         const e = pos[i] + 1;
-        if (pv === 'っ' || ((pv === 'ん' || pv === 'ー') && [3, 4, 5].some(l => l <= e && CH.has(y.slice(e - l, e))))) { out.push({ i, cost: 6 }); continue; }
+        if (pv === 'っ' || ((pv === 'ん' || pv === 'ー') && [3, 4, 5].some(l => l <= e && CH.has(y.slice(e - l, e))))) { out.push({ i, cost: 6, kind: DROPS.ji }); continue; }
       }
       // r・l・n の前で消える弱い母音（バッテリー、ミネラル、ディファレント、カメラ、チョコレート）
       if (!same(i + 1)) continue;
       if ((nx.k === 'り' && n2 === 'ー' && 'てともみばさぼた'.includes(x.k)) || (nx.k === 'ら' && n2 === 'る' && x.k !== 'い')
         || ((nx.k === 'れ' || nx.k === 'ら') && n2 === 'ん' && m[i + 3] && 'とす'.includes(m[i + 3].k) && !'ばいかあ'.includes(x.k))
-        || (x.k === 'め' && nx.k === 'ら' && pv === 'か') || (x.k === 'こ' && nx.k === 'れ' && n2 === 'ー' && pv === 'ちょ')) out.push({ i, cost: 8, loose: true });
+        || (x.k === 'め' && nx.k === 'ら' && pv === 'か') || (x.k === 'こ' && nx.k === 'れ' && n2 === 'ー' && pv === 'ちょ')) out.push({ i, cost: 8, kind: DROPS.e });
     }
     return out;
   }
-  const weak = (m, y, s, loose) => marks(m, y, s, s && LOAN.test(s) ? loan(y, s) : null).filter(x => loose || !x.loose).map(x => x.i);
+  // 飛ばす種類の組 use で、飛ばせる音の場所
+  const weak = (m, y, s, use) => marks(m, y, s, s && LOAN.test(s) ? loan(y, s) : null).filter(x => x.kind & use).map(x => x.i);
 
-  // その言葉の読み方の候補。y は発音に近い読み、cut は伸ばさずに読める う の場所。0番はそのまま、あとは えい・おう を割ったもの・弱い音を飛ばしたもの（3つまで）。loose なら「ゆるめ」だけの読み方を後ろに足す
-  function forms(y, s, loose, cut) {
+  // その言葉の読み方の候補。y は発音に近い読み、cut は伸ばさずに読める う の場所。0番はそのまま、あとは えい・おう を割ったもの・飛ばせる音を飛ばしたもの（3つまで）。need は、その読み方で飛ばしている音の種類
+  function forms(y, s, cut) {
     const ei = eis(y), ways = [NONE];
     if (ei.length) ways.push(ei);
     if (cut.length) for (const w of ways.slice()) ways.push(w.concat(cut));
-    const mask = s && LOAN.test(s) ? loan(y, s) : null, out = [], seen = new Set(), all = ways.map(split => { const m = morae(y, split); return { split, m, w: marks(m, y, s, mask) }; });
-    const put = (a, d) => { const drop = d.map(x => x.i), v = line(a.m, drop); if (v.length > 1 && !seen.has(v)) { seen.add(v); out.push({ v, drop, split: a.split, cost: d.reduce((q, x) => q + x.cost, 0), loose: d.some(x => x.loose) }); } };
-    for (const a of all) go(a, a.w.filter(x => !x.loose));
-    if (loose) for (const a of all) if (a.w.some(x => x.loose)) go(a, a.w);
+    const mask = s && LOAN.test(s) ? loan(y, s) : null, out = [], seen = new Map(), all = ways.map(split => { const m = morae(y, split); return { split, m, w: marks(m, y, s, mask) }; });
+    // 同じ母音の並びは、要る種類がより少ないものがまだ無いときだけ足す
+    const put = (a, d) => {
+      const drop = d.map(x => x.i), v = line(a.m, drop), need = d.reduce((q, x) => q | x.kind, 0), had = seen.get(v);
+      if (v.length < 2 || (had && had.some(n => !(n & ~need)))) return;
+      if (had) had.push(need); else seen.set(v, [need]);
+      out.push({ v, drop, split: a.split, cost: d.reduce((q, x) => q + x.cost, 0), need });
+    };
+    for (const a of all) go(a, a.w);
     function go(a, w) {
       put(a, []);
       for (let i = 0; i < w.length; i++) put(a, [w[i]]);
-      for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { put(a, [w[i], w[j]]); if (a.w.length < 6) for (let k = j + 1; k < w.length; k++) put(a, [w[i], w[j], w[k]]); }
+      for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { put(a, [w[i], w[j]]); if (w.length < 6) for (let k = j + 1; k < w.length; k++) put(a, [w[i], w[j], w[k]]); }
     }
     return out;
   }
@@ -283,18 +293,22 @@
   // リストを少しずつ足せるように、空の db に add していく。idx は最後の2母音（25通り）ごとの語の番号
   const tail = v => N[v.charCodeAt(v.length - 2)] * 5 + N[v.charCodeAt(v.length - 1)];
   const create = () => ({ rows: [], idx: Array.from({ length: 25 }, () => []), map: new Map(), L: 1 });
+  const PLAIN = [0];
   function add(db, rows) {
-    const { idx, map: M } = db, one = new Map(), many = new Map();
+    const { idx, map: M } = db, one = new Map(), many = new Map(), needs = new Map();
     for (const r of rows) {
       const i = db.rows.push(r) - 1, old = M.get(r.s);
       if (old === undefined || r.f > db.rows[old].f) M.set(r.s, i);
       if (r.s.length > db.L) db.L = Math.min(24, r.s.length);
-      // vs.v: 読み方の候補の母音列。0番がそのまま、n番から後ろは「ゆるめ」だけ。vs.b: 長さ。同じものは1つを使い回してメモリを減らす
-      const { y, cut } = sound(r.y, r.s), v0 = vowels(y, false), b = size, v = [v0]; let n = 1, vs;
-      if (cut.length || maybe(r)) { for (const x of forms(y, r.s, true, cut)) if (x.v !== v0) { v.push(x.v); if (!x.loose) n++; } }
-      else if (EI.test(y)) { const u = vowels(y, true); if (u !== v0) { v.push(u); n++; } }
-      if (v.length > 1) { const k = v.join() + n + '/' + b; vs = many.get(k); if (!vs) many.set(k, vs = { v, n, b }); }
-      else { let k = one.get(v0); if (!k) one.set(v0, k = []); vs = k[b * 2]; if (!vs) k[b * 2] = vs = { v, n, b }; }
+      // vs.v: 読み方の候補の母音列。0番がそのまま。vs.need: その読み方で飛ばしている音の種類。vs.b: 長さ。同じものは1つを使い回してメモリを減らす
+      const { y, cut } = sound(r.y, r.s), v0 = vowels(y, false), b = size, v = [v0], need = [0]; let vs;
+      if (cut.length || maybe(r)) { for (const x of forms(y, r.s, cut)) if (x.v !== v0) { v.push(x.v); need.push(x.need); } }
+      else if (EI.test(y)) { const u = vowels(y, true); if (u !== v0) { v.push(u); need.push(0); } }
+      if (v.length > 1) {
+        const n = need.join(), k = v.join() + n + '/' + b; vs = many.get(k);
+        if (!vs) { if (!needs.has(n)) needs.set(n, need); many.set(k, vs = { v, need: needs.get(n), b }); }
+      }
+      else { let k = one.get(v0); if (!k) one.set(v0, k = []); vs = k[b * 2]; if (!vs) k[b * 2] = vs = { v, need: PLAIN, b }; }
       r.vs = vs;
       let seen = 0;
       for (const x of v) if (x.length > 1) { const e = tail(x); if (!(seen >> e & 1)) { seen |= 1 << e; idx[e].push(i); } }
@@ -302,7 +316,7 @@
     return db;
   }
 
-  const heard = r => { const { y, cut } = sound(r.y, r.s); return forms(y, r.s, true, cut); };
+  const heard = r => { const { y, cut } = sound(r.y, r.s); return forms(y, r.s, cut); };
 
   // 先頭が1音しか合わない組か（並び順だけに使う）。同じ母音の繰り返しが減るのは軽く、違う母音が消えるのは重いので、次の2つは合っているとみなして先を見る
   //   ・同じ母音の繰り返しが片方だけにある（ビビデバビデブー と 記念アイテム）
@@ -321,9 +335,9 @@
   }
 
   function search(db, word, yomi, opt) {
-    const o = Object.assign({ strict: true, names: true, places: true, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix', weak: true }, opt);
+    const o = Object.assign({ strict: true, names: true, places: true, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix' }, opt), off = ~(o.drops ?? drops(o.strict));   // off: 飛ばさない音の種類
     const y = hira(yomi).replace(/[^ぁ-ゖー]/g, ''), { y: qy, cut } = sound(y, word), qm = morae(qy);
-    const qs = forms(qy, word, !o.strict, cut).filter(q => o.weak || !q.drop.length);
+    const qs = forms(qy, word, cut).filter(q => !(q.need & off));
     if (!qs.length) return [];
     const seen = new Map(), endK = y.slice(-2), endC = word.slice(-1), end3 = y.slice(-3), endKanji = /[一-龠々]/.test(endC);
     const len = beats(qy), minR = o.strict ? .75 : .7, limit = (o.gap || (o.strict ? allow(qy) : 99)) + 1e-4; // 長さの比の下限と、ずれの上限
@@ -332,8 +346,9 @@
       for (const i of o.rows || db.idx[tail(qv)]) {
         const r = db.rows[i], ratio = Math.min(len, r.vs.b) / Math.max(len, r.vs.b);
         if (ratio < minR || r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L')) continue;
-        const vs = r.vs.v, J = o.strict ? r.vs.n : vs.length; let fs = null, ok = false;
-        for (let j = 0; j < J; j++) {
+        const vs = r.vs.v, need = r.vs.need; let fs = null, ok = false;
+        for (let j = 0; j < vs.length; j++) {
+          if (need[j] & off) continue;
           const ev = vs[j], m = ev.length;
           if (!eq(ev, 0, qv, 0) || m < lo || m > hi || Math.abs(m - n) > 2 * limit) continue;
           if (!eq(ev, m - 1, qv, n - 1) || !eq(ev, m - 2, qv, n - 2)) continue;
@@ -348,8 +363,7 @@
           let h = 1, t = 2; const top = Math.min(n, m);
           while (h < top && eq(qv, h, ev, h)) h++;
           while (t < top && eq(qv, n - 1 - t, ev, m - 1 - t)) t++;
-          const ef = j ? (fs = fs || heard(r)).find(f => f.v === ev) : null;
-          if (ef && ef.drop.length && !o.weak) continue;
+          const ef = j ? (fs = fs || heard(r)).find(f => f.v === ev && !(f.need & off)) : null;
           // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に、飛ばした分だけ少し下に
           const base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - ratio) - (ef ? ef.cost : 0) - q.cost;
           const old = seen.get(r);
@@ -400,5 +414,5 @@
     }
     return rows;
   }
-  root.Rhyme = { hira, say, sound, morae, vowels, weak, forms, beats, allow, create, add, search, read, parseCsv, paired };
+  root.Rhyme = { hira, say, sound, morae, vowels, DROPS, drops, weak, forms, beats, allow, create, add, search, read, parseCsv, paired };
 })(globalThis);
