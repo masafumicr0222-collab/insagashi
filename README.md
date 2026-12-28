@@ -30,6 +30,12 @@ https://masafumicr0222-collab.github.io/insagashi/
 
 候補は `data/slang-candidates.txt` から写せる。
 
+## 人名を足す
+
+`data/people.csv` に `名前,ひらがなの読み` を1行書いて push する。3つ目に知られ具合（11〜80）も書ける。省略すると 40 で、「よく知られた語だけ」でも出る。
+
+    真田幸村,さなだゆきむら
+
 ## 韻の判定
 
 `site/engine.js` が、読みを母音の並びに直して比べる。細かい条件と例外は、同じファイルの説明にある。
