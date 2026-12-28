@@ -513,7 +513,7 @@
     for (let i = 1; i < L.length; i++) {
       if (!L[i]) continue;
       const p = L[i].split(',');
-      rows.push({ s: p[0], y: p[1] || hira(p[0]), f: +p[2] / 10, k: p[3] || '', vs: null });
+      rows.push({ s: p[0], y: p[1] || hira(p[0]), f: +p[2] / 10, k: p[3] || '', w: p[4] === '1', vs: null });   // w: ウィキペディアに記事がありそうな語
     }
     return rows;
   }
