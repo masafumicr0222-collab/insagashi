@@ -95,6 +95,7 @@ h1{font-size:20px;line-height:1.2;margin:0 0 10px}
 <label class="ck"><input type="checkbox" id="names" checked>人名</label>
 <label class="ck"><input type="checkbox" id="places" checked>地名</label>
 <label class="ck"><input type="checkbox" id="talk">言い回し</label>
+<label class="ck"><input type="checkbox" id="rough">きつい言葉</label>
 <button type="button" id="skip" aria-expanded="false" aria-controls="kinds">飛ばす音を選ぶ</button>
 <div id="kinds" role="group" aria-labelledby="kt" hidden><p id="kt"></p><button type="button" id="kr" hidden>はじめの設定に戻す</button></div>
 <p id="rule"></p>
@@ -243,15 +244,15 @@ function ask() {
   if (!ready) return;
   waiting = true; w.postMessage({ type: 'read', id: ++rid, word: cur.word });
 }
-const saved = ['known', 'sort', 'names', 'places', 'talk', 'h2'];
-let lines = 0;   // 言い回しのリスト。0: まだ読んでいない、1: 読み込み中、2: 読んだ
+const saved = ['known', 'sort', 'names', 'places', 'talk', 'rough', 'h2'];
+const EXTRA = { talk: '言い回し', rough: 'きつい言葉' }, lines = { talk: 0, rough: 0 };   // チェックを入れた時だけ読むリスト。0: まだ読んでいない、1: 読み込み中、2: 読んだ
 const val = e => e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value;
-function wide() { if (+$('known').value === 0) w.postMessage({ type: 'wide' }); if ($('talk').checked && !lines) { lines = 1; w.postMessage({ type: 'talk' }); } }
+function wide() { if (+$('known').value === 0) w.postMessage({ type: 'wide' }); for (const k in EXTRA) if ($(k).checked && !lines[k]) { lines[k] = 1; w.postMessage({ type: 'extra', name: k }); } }
 function find() {
   cur.yomi = Rhyme.hira($('yomi').value.trim()); strip(cur.yomi); rule(); wide();
   for (const k of saved) store.set(k, val($(k)));
   if (!ready || !cur.yomi) return;
-  w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, drops: bits(use()), beat: use().includes('beat'), limit: 400 } });
+  w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, rough: $('rough').checked, drops: bits(use()), beat: use().includes('beat'), limit: 400 } });
 }
 function draw(n) {
   const ul = $('res'), from = shown; shown = Math.min(list.length, n);
@@ -287,13 +288,13 @@ function kept() {
 }
 const say = t => $('msg').textContent = t;
 let tail = '', total = 0;
-const many = () => `${total.toLocaleString('ja-JP')}件${total > list.length ? `（${list.length}件まで表示）` : ''}${tail || (lines === 1 && $('talk').checked ? '（言い回しを読み込み中）' : '')}`;
+const many = () => `${total.toLocaleString('ja-JP')}件${total > list.length ? `（${list.length}件まで表示）` : ''}${tail || Object.keys(EXTRA).filter(k => lines[k] === 1 && $(k).checked).map(k => `（${EXTRA[k]}を読み込み中）`).join('')}`;
 w.onmessage = ({ data: d }) => {
   if (d.type === 'progress') {
     if (d.part === 1) { $('bar').firstChild.style.width = Math.min(98, d.got / d.about * 100) + '%'; say(`単語リストを読み込んでいます ${(d.got / 1e6).toFixed(1)}MB`); }
-  } else if (d.part === 4) {
-    lines = d.type === 'ready' ? 2 : 0;
-    if (!lines) say(`${many()}（言い回しは読み込めませんでした）`); else if (!waiting) { if (!touched && !sure) ask(); else find(); }
+  } else if (d.part > 3) {
+    const k = d.part === 4 ? 'talk' : 'rough'; lines[k] = d.type === 'ready' ? 2 : 0;
+    if (!lines[k]) say(`${many()}（${EXTRA[k]}は読み込めませんでした）`); else if (!waiting) { if (!touched && !sure) ask(); else find(); }
   } else if (d.type === 'ready') {
     ready = d.part; $('bar').hidden = true; tail = d.part < (+$('known').value === 0 ? 3 : 2) ? '（残りのリストを読み込み中）' : '';
     if (d.part === 1) { if ($('yomi').value && touched) find(); else ask(); } else if (waiting) { /* 読みの返事が来たら、そのまま探し直す */ } else if (!touched && !sure) ask(); else if (shown <= 60 && scrollY < 300) find(); else say(many());
@@ -317,7 +318,7 @@ $('lic').addEventListener('toggle', async () => {
   try { const r = await fetch('licenses.txt'); if (!r.ok) throw 0; $('lictext').textContent = await r.text(); $('lic').dataset.ok = 1; }
   catch { $('lictext').textContent = '読み込めませんでした。閉じて、もう一度開いてください。'; }
 });
-for (const k of ['h1', 'h2', 'known', 'sort', 'names', 'places', 'talk']) $(k).addEventListener('change', () => { kinds(); find(); });
+for (const k of ['h1', 'h2', 'known', 'sort', 'names', 'places', 'talk', 'rough']) $(k).addEventListener('change', () => { kinds(); find(); });
 $('more').onclick = () => { draw(shown + 60); };
 $('mix').onclick = () => { const a = list.slice(0, 200); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } list = a.concat(list.slice(200)); shown = 0; draw(60); kept(); };
 $('clear').onclick = () => { keep = []; kept(); };
