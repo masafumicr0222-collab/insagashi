@@ -106,15 +106,18 @@ h1{font-size:20px;line-height:1.2;margin:0 0 10px}
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:28px;align-items:start;padding-bottom:40px}
 #stat{padding-block:6px;display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px;border-top:3px solid var(--ink);font-size:15px;flex-wrap:wrap}
+#path{display:flex;align-items:center;gap:8px;overflow-x:auto;white-space:nowrap;padding-block:6px;border-top:3px solid var(--ink);scroll-margin-top:8px}#path:not([hidden])+#stat{border-top:0}
+#path button{flex:none;border-color:var(--line);font-size:15px}#path b{flex:none;font-size:18px}#path b:focus{outline:0}#path i{flex:none;font-style:normal;color:var(--sub)}
 #bar{height:6px;background:var(--soft);margin-bottom:6px}#bar i{display:block;height:100%;width:0;background:var(--ink)}
 #res{list-style:none;margin:0;padding:0}
-#res li{display:grid;grid-template-columns:minmax(0,1fr) auto 48px;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#res li{display:grid;grid-template-columns:minmax(0,1fr) auto 48px 48px;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .w{font-size:clamp(19px,3.4vw,25px);line-height:1.25;overflow-wrap:anywhere}
 .w a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:4px}.w a:hover{text-decoration-color:var(--ink)}
 .m{display:flex;flex-wrap:wrap;gap:2px 0;margin-top:5px;font-size:15px;line-height:1.5}
 .m span{padding:0 4px;color:var(--sub)}.m .c{color:#141414;font-weight:700}.m .z{outline:1.5px dashed var(--sub);outline-offset:-2px}
 .p{font-size:13px;color:var(--sub);text-align:right;line-height:1.35;white-space:nowrap}.p b{display:block;font-size:16px;color:var(--ink)}
 #res button{width:48px;padding:0;font-size:22px;line-height:1}
+#res .go{font-size:15px;font-weight:700}
 #res button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #more{width:100%;margin-top:16px}
 #none{padding:24px 0;color:var(--sub)}
@@ -127,10 +130,12 @@ aside h2{font-size:16px;margin:0 0 6px}
 #kn{margin:0;color:var(--sub);font-size:14px}
 .kb{display:flex;gap:8px}.kb button{flex:1;padding:0 8px;font-size:15px}
 footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--sub)}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}aside{top:auto;bottom:0;margin-inline:-16px;border-radius:0;border-top:3px solid var(--ink);padding:8px 16px 10px}aside h2{font-size:14px;margin:0}#keep{max-height:20vh;margin-bottom:8px}aside:has(#kn:not([hidden])){display:none}#res li{gap:4px 10px}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}aside{top:auto;bottom:0;margin-inline:-16px;border-radius:0;border-top:3px solid var(--ink);padding:8px 16px 10px}aside h2{font-size:14px;margin:0}#keep{max-height:20vh;margin-bottom:8px}aside:has(#kn:not([hidden])){display:none}#res li{grid-template-columns:minmax(0,1fr) auto 44px 44px;gap:4px 6px}#res button{width:44px}}
+@media(hover:none){#res .go:hover{background:none}}
 </style>
 <main class="in">
 <section>
+<nav id="path" aria-label="たどってきた言葉" hidden></nav>
 <div id="stat"><span id="msg" role="status">単語リストを読み込んでいます</span><button id="mix" type="button" hidden>混ぜる</button></div>
 <div id="bar"><i></i></div>
 <ul id="res"></ul>
@@ -156,10 +161,11 @@ const $ = id => document.getElementById(id), KANA = { a: 'あ', i: 'い', u: '�
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('rhyme.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('rhyme.' + k, JSON.stringify(v)); } catch {} } };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 let id = 0, rid = 0, waiting = false, ready = 0, list = [], shown = 0, keep = store.get('keep', []), touched = false, sure = false, cur = { word: '', yomi: '' };
+let path = [], goal = null, rest = -1;   // path: 「探す」でたどってきた言葉 [言葉, 読み]。最後が今の言葉。goal: 次に結果が出た時に見せる場所。rest: その時のスクロール位置
 const w = new Worker('worker.js?v={{版}}');
 
 for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲かじいさん', '墾田永年私財法', '正々堂々', 'ハゲサラリーマン', '映画館内']) {
-  const b = el('button', '', s); b.type = 'button'; b.onclick = () => { $('q').value = s; ask(); }; $('eg').append(b);
+  const b = el('button', '', s); b.type = 'button'; b.onclick = () => { $('q').value = s; fresh(); }; $('eg').append(b);
 }
 
 // 飛ばす音の種類（engine.js の KINDS）と例。[ ] が飛ばす音。文字列だけの行は、1音ずつ選ぶ。「きっちり」と「ゆるめ」のそれぞれに選べて、別々に覚える
@@ -245,12 +251,47 @@ function ask() {
   if (!ready) return;
   waiting = true; w.postMessage({ type: 'read', id: ++rid, word: cur.word });
 }
+// 検索結果の「探す」。押した言葉で探し直し、たどってきた言葉を上に並べる。ブラウザの「戻る」でも1つずつ戻れる
+const mark = (how, p) => { try { history[how]({ path: p }, ''); } catch {} };   // 履歴を使えない場所でも、ページの中のボタンでは戻れる
+function hop(next) {   // next: たどった言葉の、新しい並び
+  if (!path.length) path = [[cur.word, cur.yomi]];
+  mark('replaceState', path); mark('pushState', next); move(next);
+}
+function move(next) {
+  const back = next.length < path.length && next.every((p, i) => p[0] === path[i][0]);
+  goal = { row: back ? path[next.length][0] : null };   // 戻った時は、前に「探す」を押した行を見せる
+  path = next; [cur.word, cur.yomi] = path.at(-1); rid++; waiting = touched = false; sure = true;
+  $('q').value = cur.word; $('yomi').value = cur.yomi; $('hint').className = 'ok'; $('hint').textContent = '読みが違っていたら直せます'; store.set('q', cur.word);
+  trail(); if (cur.yomi) find(); else { sure = false; ask(); }
+}
+function trail() {
+  const n = path.length - 1;
+  $('path').hidden = n < 1;
+  $('path').replaceChildren(...path.flatMap(([s], i) => {
+    if (i === n) { const e = el('b', '', s); e.tabIndex = -1; e.setAttribute('aria-current', 'true'); return [e]; }
+    const b = el('button', '', s); b.type = 'button'; b.setAttribute('aria-label', s + 'の結果に戻る'); b.onclick = () => hop(path.slice(0, i + 1)); return [b, el('i', '', '→')];
+  }));
+  $('path').scrollLeft = 1e6;
+}
+function show() {   // 結果が出たあと、見せる場所まで動かす
+  if (!goal) return;
+  const at = goal.row === null ? -1 : list.findIndex(x => x.s === goal.row); goal = null;
+  if (at >= shown) { draw(Math.ceil((at + 1) / 60) * 60); kept(); }
+  if (at >= 0) { const li = $('res').children[at]; li.scrollIntoView({ block: 'center' }); li.querySelector('.go').focus({ preventScroll: true }); rest = -1; return; }
+  const top = $('path').hidden ? $('stat') : $('path'); top.scrollIntoView(); $('path').querySelector('b')?.focus({ preventScroll: true }); rest = scrollY;
+}
+function fresh() {   // 上の欄や例から探した時は、新しくたどり始める
+  const s = $('q').value.trim(); if (!s) return;
+  mark(path.length > 1 ? 'pushState' : 'replaceState', [[s, '']]);
+  path = []; goal = null; trail(); ask();
+}
+addEventListener('popstate', e => { const p = e.state?.path; if (p) move(p); });
 const saved = ['known', 'sort', 'names', 'places', 'talk', 'rough', 'h2'];
 const EXTRA = { talk: '言い回し', rough: 'きつい言葉' }, lines = { talk: 0, rough: 0 };   // チェックを入れた時だけ読むリスト。0: まだ読んでいない、1: 読み込み中、2: 読んだ
 const val = e => e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value;
 function wide() { if (+$('known').value === 0) w.postMessage({ type: 'wide' }); for (const k in EXTRA) if ($(k).checked && !lines[k]) { lines[k] = 1; w.postMessage({ type: 'extra', name: k }); } }
 function find() {
-  cur.yomi = Rhyme.hira($('yomi').value.trim()); strip(cur.yomi); rule(); wide();
+  cur.yomi = Rhyme.hira($('yomi').value.trim()); if (path.length) path[path.length - 1] = [cur.word, cur.yomi]; strip(cur.yomi); rule(); wide();
   for (const k of saved) store.set(k, val($(k)));
   if (!ready || !cur.yomi) return;
   w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, rough: $('rough').checked, drops: bits(use()), beat: use().includes('beat'), limit: 400 } });
@@ -265,7 +306,7 @@ function draw(n) {
   const ul = $('res'), from = shown; shown = Math.min(list.length, n);
   if (!from) ul.replaceChildren();
   for (const x of list.slice(from, shown)) {
-    const li = el('li'), a = el('div'), m = el('div', 'm'), p = el('div', 'p'), b = el('button', '', '＋');
+    const li = el('li'), a = el('div'), m = el('div', 'm'), p = el('div', 'p'), b = el('button', '', '＋'), g = el('button', 'go', '探す');
     const M = Rhyme.morae(x.y, x.split), D = x.drop, N = M.filter((k, j) => k.v && !D.includes(j)).length; let i = 0;
     M.forEach((k, j) => {
       if (D.includes(j)) { m.append(el('span', 'z', k.k)); return; }
@@ -277,7 +318,8 @@ function draw(n) {
     if (x.gap) p.append(el('br'), `ずれ${x.gap}`);
     b.type = 'button'; b.setAttribute('aria-label', x.s + 'をためる'); b.setAttribute('aria-pressed', keep.includes(x.s)); b.dataset.s = x.s;
     b.onclick = () => { keep = keep.includes(x.s) ? keep.filter(k => k !== x.s) : [...keep, x.s]; kept(); };
-    li.append(a, p, b); ul.append(li);
+    g.type = 'button'; g.title = 'この言葉で探す'; g.setAttribute('aria-label', x.s + 'で探す'); g.onclick = () => hop([...(path.length ? path : [[cur.word, cur.yomi]]), [x.s, x.r]]);
+    li.append(a, p, g, b); ul.append(li);
   }
   $('more').hidden = shown >= list.length; $('mix').hidden = list.length < 20;
 }
@@ -291,7 +333,7 @@ function kept() {
     li.append(el('span', '', s), up, x); return li;
   }));
   $('kn').hidden = !!keep.length; $('kb').hidden = !keep.length;
-  document.querySelectorAll('#res button').forEach(b => { const on = keep.includes(b.dataset.s); b.setAttribute('aria-pressed', on); b.textContent = on ? '✓' : '＋'; });
+  document.querySelectorAll('#res [data-s]').forEach(b => { const on = keep.includes(b.dataset.s); b.setAttribute('aria-pressed', on); b.textContent = on ? '✓' : '＋'; });
 }
 const say = t => $('msg').textContent = t;
 let tail = '', total = 0;
@@ -304,7 +346,7 @@ w.onmessage = ({ data: d }) => {
     if (!lines[k]) say(`${many()}（${EXTRA[k]}は読み込めませんでした）`); else if (!waiting) { if (!touched && !sure) ask(); else find(); }
   } else if (d.type === 'ready') {
     ready = d.part; $('bar').hidden = true; tail = d.part < (+$('known').value === 0 ? 3 : 2) ? '（残りのリストを読み込み中）' : '';
-    if (d.part === 1) { if ($('yomi').value && touched) find(); else ask(); } else if (waiting) { /* 読みの返事が来たら、そのまま探し直す */ } else if (!touched && !sure) ask(); else if (shown <= 60 && scrollY < 300) find(); else say(many());
+    if (d.part === 1) { if ($('yomi').value && (touched || sure)) find(); else ask(); } else if (waiting) { /* 読みの返事が来たら、そのまま探し直す */ } else if (!touched && !sure) ask(); else if (shown <= 60 && (scrollY < 300 || Math.abs(scrollY - rest) < 5)) find(); else say(many());
   } else if (d.type === 'error') {
     tail = ''; if (d.part === 1) say('単語リストを読み込めませんでした。ページを開き直してください'); else say(`${many()}（リストの一部は読み込めませんでした）`);
   } else if (d.id !== (d.type === 'read' ? rid : id)) return;
@@ -312,13 +354,13 @@ w.onmessage = ({ data: d }) => {
     waiting = false; sure = d.sure; if (touched) return;
     $('yomi').value = d.y; $('hint').className = d.sure ? 'ok' : ''; $('hint').textContent = !d.y || d.ok === false ? '読めない字があります。読みを入れてください' : d.sure ? '読みが違っていたら直せます' : '読みは推定です。違っていたら直してください'; find();
   } else if (d.type === 'found') {
-    list = d.list; total = d.total; shown = 0; draw(60); kept();
+    list = d.list; total = d.total; shown = 0; draw(60); kept(); show();
     say(list.length ? many() : '');
     $('none').hidden = !!list.length;
     $('none').textContent = $('h1').checked ? '見つかりませんでした。「ゆるめ」にすると出るかもしれません。' : '見つかりませんでした。言葉を短く区切ると出やすくなります。';
   }
 };
-$('f').addEventListener('submit', e => { e.preventDefault(); ask(); $('q').blur(); });
+$('f').addEventListener('submit', e => { e.preventDefault(); fresh(); $('q').blur(); });
 $('yomi').addEventListener('input', () => { touched = true; find(); });
 $('lic').addEventListener('toggle', async () => {
   if (!$('lic').open || $('lic').dataset.ok) return;
@@ -332,6 +374,8 @@ $('clear').onclick = () => { keep = []; kept(); };
 $('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(keep.join('\n')); } catch { ok = false; } $('copy').textContent = ok ? 'コピーした' : 'コピーできません'; setTimeout(() => $('copy').textContent = 'コピー', 1600); };
 $('q').value = store.get('q', '') || $('q').value;
 for (const k of saved) { const v = store.get(k, null), e = $(k); if (v === null) continue; if (typeof v === 'boolean') { if (k !== 'h2' || v) e.checked = v; } else if ([...e.options].some(o => o.value === v)) e.value = v; }
+const was = history.state?.path;   // 開き直した時は、たどってきた並びも戻す
+if (was?.length > 1) { path = was; [cur.word, cur.yomi] = was.at(-1); $('q').value = cur.word; $('yomi').value = cur.yomi; sure = true; trail(); }
 kinds(); rule(); wide(); kept();
 }
 </script>
