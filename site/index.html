@@ -6,7 +6,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="韻さがし">
 <meta property="og:title" content="韻さがし">
-<meta property="og:description" content="韻を踏める言葉を探すサイトです。言葉を入れると、先頭と最後の母音が合う実在の言葉を約{{語数}}万語から探します。">
+<meta property="og:description" content="語感踏みに特化したサイトです。母音が全部そろわなくても、口に出すと似ている言葉を探せます。">
 <meta property="og:url" content="https://masafumicr0222-collab.github.io/insagashi/">
 <meta property="og:image" content="https://masafumicr0222-collab.github.io/insagashi/card.png">
 <meta property="og:image:width" content="1200">
@@ -37,6 +37,7 @@ button:hover{background:var(--soft)}
 <style>
 header{padding-block:18px 14px}
 h1{font-size:20px;line-height:1.2;margin:0 0 10px}
+#lead{margin:0 0 14px;font-size:15px;line-height:1.6;color:var(--sub);word-break:auto-phrase}
 #f{display:flex;gap:10px;align-items:end}
 #f label{flex:1;font-size:14px;color:var(--sub)}
 #q{display:block;width:100%;color:var(--ink);font-size:clamp(26px,6vw,46px);line-height:1.2;border:0;border-bottom:3px solid var(--ink);background:none;padding:4px 0;border-radius:0}
@@ -54,6 +55,7 @@ h1{font-size:20px;line-height:1.2;margin:0 0 10px}
 </style>
 <header class="in">
 <h1>韻さがし</h1>
+<p id="lead">語感踏みに特化したサイトです。母音が全部そろわなくても、口に出すと似ている言葉を探せます。</p>
 <form id="f"><label for="q">踏みたい言葉<input id="q" value="バンドパスフィルタ" autocomplete="off" enterkeyhint="search" maxlength="40"></label><button id="go">探す</button></form>
 <div class="y"><label for="yomi">読み <input id="yomi" autocomplete="off" maxlength="60"></label><span id="hint">読みが違っていたら直せます</span></div>
 </header>
