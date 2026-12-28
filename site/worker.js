@@ -40,7 +40,7 @@ onmessage = ({ data: q }) => {
   if (q.type === 'wide') { wide = true; more(); return; }
   if (q.type === 'read') { postMessage({ type: 'read', id: q.id, word: q.word, ...Rhyme.read(db, q.word) }); return; }
   if (q.type === 'search') {
-    const list = Rhyme.search(db, q.word, q.yomi, q.opt).map(x => ({ s: x.r.s, y: Rhyme.say(x.r.y, x.r.s), f: x.r.f, k: x.r.k, h: x.h, t: x.t, gap: Math.round(x.gap * 10) / 10, on: Rhyme.paired(x.qv, x.ev), split: x.split, drop: x.drop }));   // gap: 途中のずれ、on: 合っている母音
-    postMessage({ type: 'found', id: q.id, list });
+    const got = Rhyme.search(db, q.word, q.yomi, q.opt), list = got.map(x => ({ s: x.r.s, y: Rhyme.say(x.r.y, x.r.s), f: x.r.f, k: x.r.k, h: x.h, t: x.t, gap: Math.round(x.gap * 10) / 10, on: Rhyme.paired(x.qv, x.ev), split: x.split, drop: x.drop }));   // gap: 途中のずれ、on: 合っている母音
+    postMessage({ type: 'found', id: q.id, list, total: got.total || 0 });
   }
 };

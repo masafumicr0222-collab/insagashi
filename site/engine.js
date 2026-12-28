@@ -472,7 +472,7 @@
         }
       }
     }
-    let out = [...seen.values()]; const total = out.length, top = Math.max(1200, o.limit), cut1 = 20 / 3;
+    let out = [...seen.values()]; const top = Math.max(1200, o.limit), cut1 = 20 / 3;
     // 知られている言葉を上に。ただし「経営状況」のような普通すぎる語ばかりにならないよう頭打ちにする
     for (const x of out) x.rough = x.base + (o.sort === 'hard' ? 0 : Math.min(4.5, x.r.f) * 2.6 - (x.r.f < 5 ? (x.r.k === 'P' ? 7 : x.r.k === 'L' ? 5 : 0) : 0));
     const best = () => out.sort((a, b) => b.rough - a.rough);
@@ -485,9 +485,8 @@
     for (const x of out) { x.score = x.base + 5 * consBonus(qm, say(x.r.y, x.r.s)); x.rank = x.score + x.rough - x.base; }
     if (o.sort === 'known') out.sort((a, b) => b.r.f - a.r.f || b.score - a.score); else out.sort((a, b) => b.rank - a.rank);
     // 同じ読み・同じ表記は1つだけ出す
-    const readN = {}, first = [];
-    for (const x of out) { if (readN[x.r.y] || readN['=' + x.r.s]) continue; readN[x.r.y] = readN['=' + x.r.s] = 1; first.push(x); }
-    const list = first.slice(0, o.limit); list.total = total;
+    const readN = {}, fresh = r => !readN[r.y] && !readN['=' + r.s] && (readN[r.y] = readN['=' + r.s] = 1), first = out.filter(x => fresh(x.r));
+    const list = first.slice(0, o.limit); list.total = first.length + [...seen.keys()].filter(fresh).length;   // total: 表示しきれない分も入れた件数
     return list;
   }
 

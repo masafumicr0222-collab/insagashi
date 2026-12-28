@@ -71,11 +71,12 @@ h1{font-size:20px;line-height:1.2;margin:0 0 10px}
 .seg label:has(:checked){background:var(--ink);color:var(--bg)}
 .seg label:has(:focus-visible){outline:3px solid var(--u);outline-offset:-3px}
 #opt select{min-height:44px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);padding:0 8px;font-size:16px}
+#pre{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}#st{font-size:14px;font-weight:500;color:var(--sub)}#sets label{word-break:keep-all;text-align:center;line-height:1.25}#about{flex:1 1 300px;margin:0;font-size:14px;line-height:1.5;color:var(--sub)}
 .ck{display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}.ck input{width:20px;height:20px;accent-color:var(--ink)}
 #skip{padding:0 13px}#skip[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #kinds{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:4px 32px;padding:12px 16px 14px;background:var(--soft);border-radius:8px}
 #kt{grid-column:1/-1;margin:0;font-weight:700}#kinds section{padding-top:8px;border-top:1px solid var(--line)}#kinds h3{margin:0 0 2px;font-size:14px;font-weight:500;color:var(--sub)}
-#kinds .ck{gap:10px;padding-block:5px}#kinds .ck input{flex:none}#kinds .ck>span{display:flex;flex-wrap:wrap;gap:0 10px}#kinds b{font-weight:500}#kinds .m{margin:0;gap:0 10px}#kinds .m span{padding:0}#kinds .m i{font-style:normal;padding:0 3px;margin:0 1px;color:var(--ink);outline:1.5px dashed var(--sub);outline-offset:-1px}
+#kinds .ck{gap:10px;padding-block:5px}#kinds .ck input{flex:none}#kinds .ck>span{display:flex;flex-wrap:wrap;gap:0 10px}#kinds b{font-weight:500}#kinds .m{margin:0;gap:0 10px}#kinds .m span{padding:0}#kinds .m i,#about i{font-style:normal;padding:0 3px;margin:0 1px;color:var(--ink);outline:1.5px dashed var(--sub);outline-offset:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding-block:4px}.chips label{position:relative;display:grid;place-items:center;min-width:44px;height:40px;padding:0 8px;border:1.5px solid var(--line);border-radius:6px;color:var(--sub);cursor:pointer}
 .chips input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}.chips label:has(:checked){border-color:var(--ink);background:var(--ink);color:var(--bg)}.chips label:has(:focus-visible){outline:3px solid var(--u);outline-offset:2px}#kinds .hd{display:flex;align-items:center;min-height:36px;justify-content:space-between;gap:10px}#kinds .hd button{min-height:36px;padding:0 10px;border-color:transparent;text-decoration:underline;font-size:14px}
 #kr{grid-column:1/-1;justify-self:start;margin-top:6px;font-size:14px}
@@ -83,10 +84,11 @@ h1{font-size:20px;line-height:1.2;margin:0 0 10px}
 #eg{display:flex;gap:8px;overflow-x:auto;padding-bottom:14px}
 #eg button{flex:none;border-color:var(--line);font-size:15px}
 #lic summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;gap:0 1em;align-items:center}#lictext{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace;margin:0 0 16px}
-@media(max-width:600px){#kinds .m{flex-basis:100%}#opt{gap:8px 10px;padding-block:12px 8px}#known{flex:1 1 150px}#rule{font-size:13px}#hint.ok{display:none}}
+@media(max-width:600px){#st{display:none}#sets{width:100%}#sets label{flex:1;justify-content:center;padding:0;font-size:14px}#about{flex-basis:100%;min-height:3em;font-size:13px}#kinds .m{flex-basis:100%}#opt{gap:8px 10px;padding-block:12px 8px}#known{flex:1 1 150px}#rule{font-size:13px}#hint.ok{display:none}}
 </style>
 <div class="in">
 <div id="opt">
+<div id="pre"><b id="st">おすすめの設定</b><div class="seg" id="sets" role="radiogroup" aria-labelledby="st"></div><p id="about"></p></div>
 <div class="seg" role="radiogroup" aria-label="固さ"><label><input type="radio" name="h" id="h1" checked>きっちり</label><label><input type="radio" name="h" id="h2">ゆるめ</label></div>
 <select id="known" aria-label="知られ具合"><option value="0">すべての語（{{語数}}万）</option><option value="2.6">少し知られた語から</option><option value="4">よく知られた語だけ</option></select>
 <select id="sort" aria-label="並び順"><option value="mix">おすすめ順</option><option value="hard">固い順</option><option value="known">知られた順</option></select>
@@ -166,7 +168,8 @@ const GROUPS = [
   ['もとの言葉にもある音', ['moto', '相手の同じ場所に ん・っ・ー がある時だけ', 'アンダ[ル]シア']]];
 const ADDED = GROUPS[1][1].split(' '), KEYS = [...Object.keys(Rhyme.DROPS), 'beat'], bits = a => a.reduce((n, k) => n | (Rhyme.DROPS[k] || 0), 0);
 const mode = () => $('h1').checked ? 'drop1' : 'drop2', pick = { drop1: store.get('drop1', null), drop2: store.get('drop2', null) };   // null は、はじめの設定のまま
-const first = () => KEYS.filter(k => k === 'beat' ? $('h1').checked : Rhyme.DROPS[k] & Rhyme.drops($('h1').checked)), use = () => pick[mode()] || first();
+const first = (h = $('h1').checked) => KEYS.filter(k => k === 'beat' ? h : Rhyme.DROPS[k] & Rhyme.drops(h)), use = () => pick[mode()] || first();
+const put = (e, s) => { s.split(/[[\]]/).forEach((x, i) => e.append(i % 2 ? el('i', '', x) : x)); return e; };   // 例の中の [ ] を、点線で囲んだ音にする
 if (store.get('weak', true) === false) { for (const k in pick) store.set(k, pick[k] = pick[k] || ['beat']); store.set('weak', null); }   // 前の「弱い音を飛ばす」を切っていた人は、どれも飛ばさない設定にする
 for (const [title, ...rows] of GROUPS) {
   const box = el('section'), hd = el('div', 'hd'); hd.append(el('h3', '', title)); box.append(hd);
@@ -180,17 +183,43 @@ for (const [title, ...rows] of GROUPS) {
       hd.append(all); box.append(d); continue;
     }
     const [k, name, ...eg] = r, l = add(el('label', 'ck'), k), n = el('span'), m = el('span', 'm');
-    for (const x of eg) { const e = el('span'), [a, b, z] = x.split(/[[\]]/); e.append(a, el('i', '', b), z); m.append(e); }
+    for (const x of eg) m.append(put(el('span'), x));
     n.append(el('b', '', name), m); l.append(n); box.append(l);
   }
   $('kr').before(box);
 }
-function read() { const on = KEYS.filter(k => $('k-' + k).checked); choose(on.join() === first().join() ? null : on); }
+// おすすめの設定。名前（| は狭い画面で折り返す所）、きっちりか、飛ばす音、ひとこと。「自分の設定」は、どれとも違う形を選んだ時に出て、いちばん新しい形（mine）を覚える
+const SETS = [
+  ['固く|踏む', true, ['iki', 'ai', 'beat'], 'はっきり言う音は、1つも飛ばしません。飛ばすのは、くつ[し]た や か[い]しゃ のような音だけです'],
+  ['ふつう', true, first(true), 'はじめの設定です。フィ[ル]タ のような足した音は、相手に「ん・っ・ー」がある時だけ飛ばします'],
+  ['最後を|弱く', true, [...first(true), 'end'], '「ふつう」に加えて、メンソー[ル] のような、言葉の最後の弱い音も飛ばします'],
+  ['英語|っぽく', true, [...first(true).filter(k => k !== 'beat'), 'me', 'er', 'end', 'endo'], '英語っぽく歌うと消える音を、全部飛ばします。アー[ト] や テイ[メ]ント のような音です'],
+  ['候補を|多く', false, first(false), '「ゆるめ」にして、途中がずれた言葉も出します'],
+  ['自分の|設定', null, null, '「飛ばす音を選ぶ」で、自分で選んだ形です']];
+const MINE = SETS.length - 1, sort = on => KEYS.filter(k => on.includes(k)), same = (h, on) => SETS.findIndex(s => s[1] === h && sort(s[2]).join() === sort(on).join());
+let mine = store.get('mine', null);   // [きっちりか, 飛ばす音]
+const save = (...m) => store.set('mine', mine = m);
+SETS.forEach(([name], n) => {
+  const l = el('label'), c = el('input'); c.type = 'radio'; c.name = 's'; c.id = 's-' + n;
+  c.onchange = () => {
+    const [h, on] = n === MINE ? mine : SETS[n].slice(1), k = h ? 'drop1' : 'drop2';
+    if (n !== MINE && pick[k] && same(h, pick[k]) < 0) save(h, pick[k]);
+    $(h ? 'h1' : 'h2').checked = true; choose(sort(on));
+  };
+  const s = el('span'); name.split('|').forEach((x, i) => s.append(...(i ? [el('wbr')] : []), x)); l.append(c, s); $('sets').append(l);
+});
+function read() {
+  const h = $('h1').checked, on = KEYS.filter(k => $('k-' + k).checked);
+  if (same(h, use()) < 0 && same(h, on) >= 0) store.set('mine', mine = null);   // 自分で選んだ形を、手で元に戻した時
+  choose(on);
+}
 function kinds() {
+  const h = $('h1').checked, at = same(h, use()), n = at < 0 ? MINE : at; if (at < 0) save(h, use());
+  $('s-' + MINE).parentNode.hidden = !mine; $('s-' + n).checked = true; $('about').textContent = ''; put($('about'), SETS[n][3]);
   $('kt').textContent = `「${$('h1').checked ? 'きっちり' : 'ゆるめ'}」の時に飛ばす音`; $('kr').hidden = !pick[mode()];
   const on = use(); for (const k of KEYS) $('k-' + k).checked = on.includes(k);
 }
-function choose(on) { store.set(mode(), pick[mode()] = on); kinds(); find(); }
+function choose(on) { store.set(mode(), pick[mode()] = on && on.join() !== first().join() ? on : null); kinds(); find(); }
 $('kr').onclick = () => { choose(null); $('k-iki').focus(); };
 $('skip').onclick = () => { const open = $('kinds').hidden; $('kinds').hidden = !open; $('skip').setAttribute('aria-expanded', open); };
 
@@ -255,22 +284,23 @@ function kept() {
   document.querySelectorAll('#res button').forEach(b => { const on = keep.includes(b.dataset.s); b.setAttribute('aria-pressed', on); b.textContent = on ? '✓' : '＋'; });
 }
 const say = t => $('msg').textContent = t;
-let tail = '';
+let tail = '', total = 0;
+const many = () => `${total.toLocaleString('ja-JP')}件${total > list.length ? `（${list.length}件まで表示）` : ''}${tail}`;
 w.onmessage = ({ data: d }) => {
   if (d.type === 'progress') {
     if (d.part === 1) { $('bar').firstChild.style.width = Math.min(98, d.got / d.about * 100) + '%'; say(`単語リストを読み込んでいます ${(d.got / 1e6).toFixed(1)}MB`); }
   } else if (d.type === 'ready') {
     ready = d.part; $('bar').hidden = true; tail = d.part < (+$('known').value === 0 ? 3 : 2) ? '（残りのリストを読み込み中）' : '';
-    if (d.part === 1) { if ($('yomi').value && touched) find(); else ask(); } else if (waiting) { /* 読みの返事が来たら、そのまま探し直す */ } else if (!touched && !sure) ask(); else if (shown <= 60 && scrollY < 300) find(); else say(`${list.length}件${tail}`);
+    if (d.part === 1) { if ($('yomi').value && touched) find(); else ask(); } else if (waiting) { /* 読みの返事が来たら、そのまま探し直す */ } else if (!touched && !sure) ask(); else if (shown <= 60 && scrollY < 300) find(); else say(many());
   } else if (d.type === 'error') {
-    tail = ''; if (d.part === 1) say('単語リストを読み込めませんでした。ページを開き直してください'); else say(`${list.length}件（リストの一部は読み込めませんでした）`);
+    tail = ''; if (d.part === 1) say('単語リストを読み込めませんでした。ページを開き直してください'); else say(`${many()}（リストの一部は読み込めませんでした）`);
   } else if (d.id !== (d.type === 'read' ? rid : id)) return;
   else if (d.type === 'read') {
     waiting = false; sure = d.sure; if (touched) return;
     $('yomi').value = d.y; $('hint').className = d.sure ? 'ok' : ''; $('hint').textContent = !d.y || d.ok === false ? '読めない字があります。読みを入れてください' : d.sure ? '読みが違っていたら直せます' : '読みは推定です。違っていたら直してください'; find();
   } else if (d.type === 'found') {
-    list = d.list; shown = 0; draw(60); kept();
-    say(list.length ? `${list.length}${list.length === 400 ? '件以上' : '件'}${tail}` : '');
+    list = d.list; total = d.total; shown = 0; draw(60); kept();
+    say(list.length ? many() : '');
     $('none').hidden = !!list.length;
     $('none').textContent = $('h1').checked ? '見つかりませんでした。「ゆるめ」にすると出るかもしれません。' : '見つかりませんでした。言葉を短く区切ると出やすくなります。';
   }
