@@ -256,14 +256,14 @@
     return G[n][m];
   }
   const eq = (a, i, b, j) => N[a.charCodeAt(i)] === N[b.charCodeAt(j)];
-  // b のどの母音が a と合っているか
+  // b のどの母音が a と合っているか（色を塗る所）。後ろから続けて同じ所、先頭から続けて同じ所の順に取り、残りは同じ母音がいちばん多く合う組み方にする
   function paired(a, b) {
-    fill(a, b); const on = Array(b.length).fill(false); let i = a.length, j = b.length;
-    while (i && j) {
-      const v = G[i][j], same = eq(a, i - 1, b, j - 1);
-      if (Math.abs(v - G[i - 1][j - 1] - (same ? 0 : SUB[N[a.charCodeAt(i - 1)] * 5 + N[b.charCodeAt(j - 1)]])) < 1e-4) { if (same) on[j - 1] = true; i--; j--; }
-      else if (Math.abs(v - G[i - 1][j] - W[a.charCodeAt(i - 1)]) < 1e-4) i--; else j--;
-    }
+    const on = Array(b.length).fill(false); let s = 0, n = a.length, m = b.length;
+    while (n && m && eq(a, n - 1, b, m - 1)) { on[--m] = true; n--; }
+    while (s < n && s < m && eq(a, s, b, s)) on[s++] = true;
+    const L = Array.from({ length: n + 1 }, () => new Uint8Array(m + 1));   // L[i][j]: a の i 番、b の j 番から後ろで合う数
+    for (let i = n - 1; i >= s; i--) for (let j = m - 1; j >= s; j--) L[i][j] = eq(a, i, b, j) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    for (let i = s, j = s; i < n && j < m;) if (eq(a, i, b, j)) { on[j++] = true; i++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
     return on;
   }
 
