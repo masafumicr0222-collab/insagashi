@@ -304,6 +304,22 @@
 
   const heard = r => { const { y, cut } = sound(r.y, r.s); return forms(y, r.s, true, cut); };
 
+  // 先頭が1音しか合わない組か（並び順だけに使う）。同じ母音の繰り返しが減るのは軽く、違う母音が消えるのは重いので、次の2つは合っているとみなして先を見る
+  //   ・同じ母音の繰り返しが片方だけにある（ビビデバビデブー と 記念アイテム）
+  //   ・伸ばしや ん・っ の向かいに、すぐ前と同じ母音がある（聞いて と ビビデ、インテル と ビビデ）
+  const sounds = (y, split, drop) => { const o = []; let p = ''; morae(y, split).forEach((x, i) => { if (drop.includes(i)) return; if (x.v) p = x.v; o.push({ v: x.v, p }); }); return o; };
+  function onlyFirst(a, b) {
+    const go = (i, j, n) => {
+      if (n > 1) return true;
+      const x = a[i], y = b[j];
+      if (!x || !y) return false;
+      if (x.v && y.v) return (x.v === y.v && go(i + 1, j + 1, n + 1)) || (n > 0 && ((x.v === a[i - 1].p && go(i + 1, j, n)) || (y.v === b[j - 1].p && go(i, j + 1, n))));
+      if (n && x.p === y.p && (x.v || y.v) && go(i + 1, j + 1, n + 1)) return true;
+      return (!x.v && go(i + 1, j, n)) || (!y.v && go(i, j + 1, n));
+    };
+    return !go(0, 0, 0);
+  }
+
   function search(db, word, yomi, opt) {
     const o = Object.assign({ strict: true, names: true, places: true, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix', weak: true }, opt);
     const y = hira(yomi).replace(/[^ぁ-ゖー]/g, ''), { y: qy, cut } = sound(y, word), qm = morae(qy);
@@ -337,11 +353,13 @@
           // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に、飛ばした分だけ少し下に
           const base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - ratio) - (ef ? ef.cost : 0) - q.cost;
           const old = seen.get(r);
-          if (!old || base > old.base) seen.set(r, { r, i, split: ef ? ef.split : NONE, drop: ef ? ef.drop : [], qdrop: q.drop, h, t, gap, base, qv, ev });
+          if (!old || base > old.base) seen.set(r, { r, i, split: ef ? ef.split : NONE, drop: ef ? ef.drop : [], qdrop: q.drop, qsplit: q.split, h, t, gap, base, qv, ev });
         }
       }
     }
     let out = [...seen.values()]; const total = out.length;
+    // 先頭が1音しか合わない言葉には、先頭の点を付けない（母音2つの言葉は、2つとも合っているので除く）
+    for (const x of out) { const H = Math.min(3, x.qv.length); if (x.h < 2 && H > 2 && x.ev.length > 2 && onlyFirst(sounds(qy, x.qsplit, x.qdrop), sounds(say(x.r.y, x.r.s), x.split, x.drop))) x.base -= 20 / H; }
     // 知られている言葉を上に。ただし「経営状況」のような普通すぎる語ばかりにならないよう頭打ちにする
     for (const x of out) x.rough = x.base + (o.sort === 'hard' ? 0 : Math.min(4.5, x.r.f) * 2.6 - (x.r.f < 5 ? (x.r.k === 'P' ? 7 : x.r.k === 'L' ? 5 : 0) : 0));
     out.sort((a, b) => b.rough - a.rough);
