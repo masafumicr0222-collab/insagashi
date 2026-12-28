@@ -12,6 +12,7 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.ja
 2. 日本語版ウィキペディアの見出し語（2026年12月10日版）
    著作者：ウィキペディアの執筆者　https://ja.wikipedia.org/
    読み付きの一覧：mozcdic-ut-jawiki（UTUHIRO）　https://github.com/utuhiro78/mozcdic-ut-jawiki
+   単語のリンク先を選ぶ印も、この一覧の見出しと比べて付けた（自動更新のたびに付け直す）
    条件：CC BY-SA 4.0　https://creativecommons.org/licenses/by-sa/4.0/
 
 3. mecab-ipadic-NEologd（2020年9月10日版）

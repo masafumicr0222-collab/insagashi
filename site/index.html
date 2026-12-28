@@ -110,6 +110,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:28px;align-items
 #res{list-style:none;margin:0;padding:0}
 #res li{display:grid;grid-template-columns:minmax(0,1fr) auto 48px;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .w{font-size:clamp(19px,3.4vw,25px);line-height:1.25;overflow-wrap:anywhere}
+.w a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:4px}.w a:hover{text-decoration-color:var(--ink)}
 .m{display:flex;flex-wrap:wrap;gap:2px 0;margin-top:5px;font-size:15px;line-height:1.5}
 .m span{padding:0 4px;color:var(--sub)}.m .c{color:#141414;font-weight:700}.m .z{outline:1.5px dashed var(--sub);outline-offset:-2px}
 .p{font-size:13px;color:var(--sub);text-align:right;line-height:1.35;white-space:nowrap}.p b{display:block;font-size:16px;color:var(--ink)}
@@ -254,6 +255,12 @@ function find() {
   if (!ready || !cur.yomi) return;
   w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, rough: $('rough').checked, drops: bits(use()), beat: use().includes('beat'), limit: 400 } });
 }
+// 単語のリンク。ウィキペディアに記事がありそうな語はそこへ、ほかは Google 検索へ。ウィキペディアは、題名が合う記事があれば直接開き、無ければ検索結果を出す
+function link(x) {
+  const a = el('a', '', x.s), q = encodeURIComponent;
+  a.href = x.w ? 'https://ja.wikipedia.org/wiki/Special:Search?search=' + q(x.s) : 'https://www.google.com/search?q=' + q(x.s + ' とは');
+  a.title = x.w ? 'ウィキペディアで見る' : 'Google で検索'; a.target = '_blank'; a.rel = 'noopener'; return a;
+}
 function draw(n) {
   const ul = $('res'), from = shown; shown = Math.min(list.length, n);
   if (!from) ul.replaceChildren();
@@ -264,7 +271,7 @@ function draw(n) {
       if (D.includes(j)) { m.append(el('span', 'z', k.k)); return; }
       const on = k.v && x.on[i]; m.append(el('span', on ? 'c ' + k.v.toUpperCase() : '', k.k)); if (k.v) i++;
     });
-    a.append(el('div', 'w', x.s), m);
+    const s = el('div', 'w'); s.append(link(x)); a.append(s, m);
     const all = x.h === N && x.t === N && !x.gap;
     p.append(el('b', '', all ? '全部一致' : `最後${x.t}音`), all ? `${N}音` : `先頭${x.h}音`);
     if (x.gap) p.append(el('br'), `ずれ${x.gap}`);
