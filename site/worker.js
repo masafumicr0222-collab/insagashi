@@ -28,9 +28,17 @@ async function more() {
   busy = true;
   try { await load('words-3.csv', 10.5e6, 3); } catch (e) { busy = false; postMessage({ type: 'error', part: 3 }); }
 }
+// 4: 言い回し は、「言い回し」にチェックを入れたときだけ、1 のあとに読む
+let talk = false, one = false, began = false;
+async function phrases() {
+  if (!talk || !one || began) return;
+  began = true;
+  try { await load('phrases.csv', 1.7e6, 4); } catch (e) { began = false; postMessage({ type: 'error', part: 4 }); }
+}
 (async () => {
   try {
     await load('words-1.csv', 9.0e6, 1);
+    one = true; phrases();
     await load('words-2.csv', 11.5e6, 2);
     two = true; more();
   } catch (e) { postMessage({ type: 'error', part: db.rows.length ? 2 : 1 }); }
@@ -38,6 +46,7 @@ async function more() {
 
 onmessage = ({ data: q }) => {
   if (q.type === 'wide') { wide = true; more(); return; }
+  if (q.type === 'talk') { talk = true; phrases(); return; }
   if (q.type === 'read') { postMessage({ type: 'read', id: q.id, word: q.word, ...Rhyme.read(db, q.word) }); return; }
   if (q.type === 'search') {
     const got = Rhyme.search(db, q.word, q.yomi, q.opt), list = got.map(x => ({ s: x.r.s, y: Rhyme.say(x.r.y, x.r.s), f: x.r.f, k: x.r.k, h: x.h, t: x.t, gap: Math.round(x.gap * 10) / 10, on: Rhyme.paired(x.qv, x.ev), split: x.split, drop: x.drop }));   // gap: 途中のずれ、on: 合っている母音

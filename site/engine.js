@@ -437,7 +437,7 @@
   }
 
   function search(db, word, yomi, opt) {
-    const o = Object.assign({ strict: true, names: true, places: true, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix' }, opt), off = ALL & ~(o.drops ?? drops(o.strict));   // off: 飛ばさない音の種類
+    const o = Object.assign({ strict: true, names: true, places: true, talk: false, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix' }, opt), off = ALL & ~(o.drops ?? drops(o.strict));   // off: 飛ばさない音の種類
     const y = hira(yomi).replace(/[^ぁ-ゖー]/g, ''), { y: qy, cut } = sound(y, word), qm = morae(qy);
     const qs = forms(qy, word, cut).filter(q => !(q.need & off));
     if (!qs.length) return [];
@@ -447,7 +447,7 @@
       const qv = q.v, n = qv.length, qh = q.need >> 25 & 3, less = q.need >>> 27, T = Math.min(5, n), H = Math.min(3, n), lo = Math.max(2, n * .55, o.min), hi = Math.min(n * 1.7 + 1, o.max);
       for (const i of o.rows || db.idx[shelf(qv)]) {
         const r = db.rows[i], ratio = Math.min(len, r.vs.b) / Math.max(len, r.vs.b);
-        if (ratio < minR || r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L')) continue;
+        if (ratio < minR || r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L') || (!o.talk && r.k === 'I')) continue;
         const vs = r.vs.v, need = r.vs.need; let ok = false;
         for (let j = 0; j < vs.length; j++) {
           if (need[j] & off) continue;
