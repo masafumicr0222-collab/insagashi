@@ -6,6 +6,7 @@
 data/words-1〜3.csv   元の単語リスト（word,yomi,known,kind,src）。src の J は JMdict だけに載っている語
 data/jmdict-added.csv 更新のときに JMdict から足した語。自動で増える
 data/slang.csv        スラングとミーム（word,yomi,known）。手で足すのはここ。known は省略すると 40
+data/people.csv       人名（word,yomi,known）。手で足す。ページの「人名」のチェックで隠せる
 data/slang-candidates.txt  ネット用語辞書に新しく載った語の候補。自動では単語リストに入らない
 """
 import argparse, collections, csv, datetime, gzip, hashlib, io, json, math, os, re, shutil, tarfile, urllib.request
@@ -35,13 +36,14 @@ def read_words(path):
         return [dict(w=r['word'], y=r['yomi'] or hira(r['word']), f=int(r['known']), k=r['kind'], src=r['src']) for r in csv.DictReader(f)]
 
 
-def read_slang():
+def read_hand(name):
+    """手で足す表（slang.csv と people.csv）を読む"""
     out = []
-    for line in (DATA / 'slang.csv').read_text(encoding='utf8').splitlines():
+    for line in (DATA / name).read_text(encoding='utf8').splitlines():
         if not line.strip() or line.startswith('#'): continue
         p = [x.strip() for x in line.split(',')]
         y = yomi(p[1] if len(p) > 1 and p[1] else p[0])
-        if not KANA.match(y): raise SystemExit(f'slang.csv: 読みがひらがなでない: {line}')
+        if not KANA.match(y): raise SystemExit(f'{name}: 読みがひらがなでない: {line}')
         out.append((p[0], y, int(p[2]) if len(p) > 2 and p[2] else 40))
     return out
 
@@ -132,11 +134,12 @@ def update_nico(path, have):
     return date, len(cand)
 
 
-def merge(words, added, slang):
+def merge(words, added, slang, people):
     rows = [dict(r) for r in words + added]; at = {(r['w'], r['y']): r for r in rows}
-    for s, y, f in slang:
-        if (s, y) in at: at[s, y]['f'] = max(at[s, y]['f'], f)
-        else: r = dict(w=s, y=y, f=f, k='', src=''); rows.append(r); at[s, y] = r
+    for kind, hand in (('', slang), ('P', people)):
+        for s, y, f in hand:
+            if (s, y) in at: at[s, y]['f'] = max(at[s, y]['f'], f)
+            else: r = dict(w=s, y=y, f=f, k=kind, src=''); rows.append(r); at[s, y] = r
     return rows
 
 
@@ -161,11 +164,11 @@ def main():
     ap.add_argument('--jmdict', help='手元の jmdict-eng-*.json.tgz を使う'); ap.add_argument('--nico', help='手元のネット用語辞書を使う')
     a = ap.parse_args()
     words = [r for i in (1, 2, 3) for r in read_words(DATA / f'words-{i}.csv')]; n = len(words)
-    added = read_words(DATA / 'jmdict-added.csv'); slang = read_slang()
+    added = read_words(DATA / 'jmdict-added.csv'); slang, people = read_hand('slang.csv'), read_hand('people.csv')
     meta = json.loads((DATA / 'meta.json').read_text(encoding='utf8'))
     if a.update:
         jd, new, gone = update_jmdict(words, added, a.jmdict)
-        have = {key(r['w']) for r in words + added} | {key(s) for s, _, _ in slang}
+        have = {key(r['w']) for r in words + added} | {key(s) for s, _, _ in slang + people}
         nd, nc = update_nico(a.nico, have)
         with open(DATA / 'jmdict-added.csv', 'w', encoding='utf8', newline='') as f:
             f.write('word,yomi,known,kind,src\n' + ''.join(f"{r['w']},{'' if hira(r['w']) == r['y'] else r['y']},{r['f']},{r['k']},{r['src']}\n" for r in added))
@@ -173,12 +176,12 @@ def main():
         today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date().isoformat()
         meta = dict(updated=today, jmdict=jd, nico=nd)
         (DATA / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
-    rows = merge(words, added, slang); write_site(rows, meta)
+    rows = merge(words, added, slang, people); write_site(rows, meta)
     if a.update:
         line = f"- {meta['updated']}：{len(rows)}語。JMdict {jd} 版から {len(new)}語を追加、消えていた語 {len(gone)}（{'外した' if DROP_REMOVED else '残した'}）。スラングの候補 {nc}（辞書は {nd} 版）\n"
         with open(DATA / 'log.md', 'a', encoding='utf8') as f: f.write(line)
         print(line, end='')
-    print(f'元 {n} / JMdict追加 {len(added)} / スラング {len(slang)} / 合計 {len(rows)}')
+    print(f'元 {n} / JMdict追加 {len(added)} / スラング {len(slang)} / 人名 {len(people)} / 合計 {len(rows)}')
 
 
 if __name__ == '__main__': main()
