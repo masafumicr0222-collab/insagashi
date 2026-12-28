@@ -18,7 +18,6 @@ https://masafumicr0222-collab.github.io/insagashi/
 
 - 最新の JMdict を取ってきて、新しい語を足す
 - ネット用語辞書に新しく載った語を `data/slang-candidates.txt` に書き出す（単語リストには入れない）
-- ウィキペディアに記事がありそうな語の一覧（`data/wiki.txt`）を作り直す
 - 結果を `data/log.md` に記録して、ページを公開し直す
 
 すぐ動かしたいときは、Actions の画面で「単語リストの更新と公開」を選んで Run workflow を押す。
@@ -49,9 +48,7 @@ https://masafumicr0222-collab.github.io/insagashi/
 
 ## 単語のリンク
 
-検索結果の単語を押すと、別のタブで開く。`data/wiki.txt` にある語はウィキペディア、ほかは Google 検索（「単語 とは」）。リンク先は `site/index.html` の `link` で、表示する時に作る。
-
-`data/wiki.txt` は、日本語版ウィキペディアに同じ題名の記事がありそうな語の一覧。自動更新のたびに mozcdic-ut-jawiki の見出しと比べて作り直す。題名の合う記事が無い時は、ウィキペディアの検索結果が開く。1語だけ Google に変えたい時は、その行を消す（自動更新で作り直すと戻る）。
+検索結果の単語を押すと、Google 検索（「単語 とは」）が別のタブで開く。リンク先は `site/index.html` の `link` で、表示する時に作る。
 
 ## 結果からまた探す
 

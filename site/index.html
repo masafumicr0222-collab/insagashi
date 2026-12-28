@@ -296,11 +296,10 @@ function find() {
   if (!ready || !cur.yomi) return;
   w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, rough: $('rough').checked, drops: bits(use()), beat: use().includes('beat'), limit: 400 } });
 }
-// 単語のリンク。ウィキペディアに記事がありそうな語はそこへ、ほかは Google 検索へ。ウィキペディアは、題名が合う記事があれば直接開き、無ければ検索結果を出す
+// 単語のリンク。Google で「単語 とは」を探す
 function link(x) {
-  const a = el('a', '', x.s), q = encodeURIComponent;
-  a.href = x.w ? 'https://ja.wikipedia.org/wiki/Special:Search?search=' + q(x.s) : 'https://www.google.com/search?q=' + q(x.s + ' とは');
-  a.title = x.w ? 'ウィキペディアで見る' : 'Google で検索'; a.target = '_blank'; a.rel = 'noopener'; return a;
+  const a = el('a', '', x.s);
+  a.href = 'https://www.google.com/search?q=' + encodeURIComponent(x.s + ' とは'); a.title = 'Google で検索'; a.target = '_blank'; a.rel = 'noopener'; return a;
 }
 function draw(n) {
   const ul = $('res'), from = shown; shown = Math.min(list.length, n);

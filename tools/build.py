@@ -10,17 +10,15 @@ data/slang.csv        スラングとミーム（word,yomi,known）。手で足�
 data/people.csv       人名（word,yomi,known）。手で足す。ページの「人名」のチェックで隠せる
 data/phrases.csv      言い回し（word,yomi,known）。ページの「言い回し」にチェックを入れた時だけ読み込む。自動では増えない
 data/rough.csv        言い回しのうち、下品な言葉や人をけなす言葉（word,yomi,known）。ページの「きつい言葉」にチェックを入れた時だけ読み込む
-data/wiki.txt         日本語版ウィキペディアに同じ題名の記事がありそうな語（1行に1語）。検索結果のリンク先を決める。更新のときに作り直す
 data/slang-candidates.txt  ネット用語辞書に新しく載った語の候補。自動では単語リストに入らない
 """
-import argparse, bz2, collections, csv, datetime, gzip, hashlib, io, json, math, os, re, shutil, tarfile, unicodedata, urllib.request
+import argparse, collections, csv, datetime, gzip, hashlib, io, json, math, os, re, shutil, tarfile, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA, SITE, OUT = ROOT / 'data', ROOT / 'site', ROOT / '_site'
 JMDICT_API = 'https://api.github.com/repos/scriptin/jmdict-simplified/releases/latest'
 NICO_URL = 'https://raw.githubusercontent.com/GoodLight999/dic-nico-intersection-pixiv/master/public/dic-nico-intersection-pixiv-google.txt'
-WIKI_URL = 'https://raw.githubusercontent.com/utuhiro78/mozcdic-ut-jawiki/main/mozcdic-ut-jawiki.txt.bz2'
 # 最新の JMdict から消えた語をどうするか。False なら残して件数だけ記録する
 DROP_REMOVED = False
 
@@ -139,17 +137,6 @@ def update_nico(path, have):
     return date, len(cand)
 
 
-def update_wiki(path, names):
-    """names のうち、ウィキペディアの見出しにもある語を data/wiki.txt に書く。見出しの一覧は全角英数を半角にしてあるので、そろえて比べる"""
-    raw = Path(path).read_bytes() if path else get(WIKI_URL)
-    titles = {p[4] for p in (l.split('\t') for l in bz2.decompress(raw).decode('utf8').splitlines()) if len(p) > 4}
-    if len(titles) < 1000000: raise ValueError(f'ウィキペディアの見出しが少なすぎる: {len(titles)}')
-    norm = lambda s: unicodedata.normalize('NFKC', s).replace('~', '〜')
-    hit = sorted({s for s in names if s in titles or norm(s) in titles})
-    (DATA / 'wiki.txt').write_text('\n'.join(hit) + '\n', encoding='utf8')
-    return len(hit)
-
-
 def merge(words, added, slang, people):
     rows = [dict(r) for r in words + added]; at = {(r['w'], r['y']): r for r in rows}
     for kind, hand in (('', slang), ('P', people)):
@@ -162,15 +149,15 @@ def merge(words, added, slang, people):
 def write_site(rows, extra, meta):
     if OUT.exists(): shutil.rmtree(OUT)
     shutil.copytree(SITE, OUT)
-    part = {1: [], 2: [], 3: []}; wiki = set((DATA / 'wiki.txt').read_text(encoding='utf8').split('\n')); mark = lambda s: ',1' if s in wiki else ''   # 5列目。記事がありそうな語だけ 1
+    part = {1: [], 2: [], 3: []}
     for r in rows: part[1 if r['f'] >= 32 else 2 if r['f'] >= 19 else 3].append(r)
     for i, rs in part.items():
         rs.sort(key=lambda r: -r['f'])
-        (OUT / f'words-{i}.csv').write_text('word,yomi,known,kind\n' + ''.join(f"{r['w']},{'' if hira(r['w']) == r['y'] else r['y']},{r['f']},{r['k']}{mark(r['w'])}\n" for r in rs), encoding='utf8')
+        (OUT / f'words-{i}.csv').write_text('word,yomi,known,kind\n' + ''.join(f"{r['w']},{'' if hira(r['w']) == r['y'] else r['y']},{r['f']},{r['k']}\n" for r in rs), encoding='utf8')
     have = {r['w'] for r in rows}
     for name, kind, phrases in extra:
         ps = sorted((p for p in phrases if p[0] not in have), key=lambda p: -p[2])   # ほかの表にもある言葉は、そちらだけに出す
-        (OUT / name).write_text('word,yomi,known,kind\n' + ''.join(f"{s},{'' if hira(s) == y else y},{f},{kind}{mark(s)}\n" for s, y, f in ps), encoding='utf8')
+        (OUT / name).write_text('word,yomi,known,kind\n' + ''.join(f"{s},{'' if hira(s) == y else y},{f},{kind}\n" for s, y, f in ps), encoding='utf8')
     man = str(len(rows) // 10000)
     ver = hashlib.sha256(b''.join((OUT / n).read_bytes() for n in ('moto.js', 'engine.js', 'worker.js'))).hexdigest()[:8]   # プログラムを変えたときだけ変わる番号
     for name in ('index.html', 'licenses.txt'):
@@ -181,7 +168,7 @@ def write_site(rows, extra, meta):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--update', action='store_true')
-    ap.add_argument('--jmdict', help='手元の jmdict-eng-*.json.tgz を使う'); ap.add_argument('--nico', help='手元のネット用語辞書を使う'); ap.add_argument('--wiki', help='手元の mozcdic-ut-jawiki.txt.bz2 を使う')
+    ap.add_argument('--jmdict', help='手元の jmdict-eng-*.json.tgz を使う'); ap.add_argument('--nico', help='手元のネット用語辞書を使う')
     a = ap.parse_args()
     words = [r for name in ('words-1', 'words-2', 'words-3', 'hyakka') for r in read_words(DATA / f'{name}.csv')]; n = len(words)
     added = read_words(DATA / 'jmdict-added.csv'); slang, people = read_hand('slang.csv'), read_hand('people.csv'); phrases, rough = read_hand('phrases.csv'), read_hand('rough.csv')
@@ -197,9 +184,6 @@ def main():
         meta = dict(updated=today, jmdict=jd, nico=nd)
         (DATA / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
     rows = merge(words, added, slang, people)
-    if a.update or a.wiki:
-        try: print('ウィキペディアに記事がありそうな語', update_wiki(a.wiki, [r['w'] for r in rows] + [p[0] for p in phrases + rough]))
-        except Exception as e: print('ウィキペディアの見出しを取り込めなかった。前の data/wiki.txt を使う:', e)   # リンク先が決まらないだけなので、更新は続ける
     write_site(rows, [('phrases.csv', 'I', phrases), ('rough.csv', 'R', rough)], meta)
     if a.update:
         line = f"- {meta['updated']}：{len(rows)}語。JMdict {jd} 版から {len(new)}語を追加、消えていた語 {len(gone)}（{'外した' if DROP_REMOVED else '残した'}）。スラングの候補 {nc}（辞書は {nd} 版）\n"
