@@ -9,7 +9,7 @@
 //   me・er: 英語では弱い母音。ン の前（メント の メ、シーズン の ズ）と、〜リー・〜ラル などの前の母音
 //   end:  言葉の最後にある、足した音（メンソール の ル）
 // はじめの設定は、「きっちり」が iki・half・ai と、足した音（相手の同じ場所に拍がある時だけ）。「ゆるめ」は全部。英字で書く部分もカタカナとみなす
-// 途中のずれの重さ: 余った い・う は 0.5、あ・え・お は 1、ん・っ・伸ばし付きの音は 1.3。別の母音に替わると 1.4（お↔う と え↔い は 0.7）
+// 途中のずれの重さ: 弱くない音が相手に無い時は、すぐ隣と同じ母音のくり返しなら 0.5、違う母音なら 1（い・う も同じ）、ん・っ・伸ばし付きの音は 1.3。向かいに拍（ん・っ・伸ばし）があれば、くり返しは 0.25、違う母音は 0.5。別の母音に替わると 1.4（お↔う と え↔い は 0.7）
 (function (root) {
   const ROW = {
     a: 'あかさたなはまやらわがざだばぱゃぁゎ', i: 'いきしちにひみりぎじぢびぴぃゐ', u: 'うくすつぬふむゆるぐずづぶぷゅぅ',
@@ -324,21 +324,30 @@
   const maybe = r => LOAN.test(r.s) || /(?:[しすひふちつきくぴぷ]|[しちき]ゅ)っ?[かきくけこさしすせそたちつてとぱぴぷぺぽ]/.test(r.y) || GLIDE.test(r.y);
 
   // ---- 比べ方 ----
-  const N = new Uint8Array(128), W = new Float32Array(128), Z = new Uint8Array(128);   // 母音の番号、余ったときの重さ、字の番号（SETS の順に 0〜29）
-  SETS.forEach((s, n) => { for (let i = 0; i < 5; i++) { const c = s.charCodeAt(i); N[c] = i; Z[c] = n * 5 + i; W[c] = n === 1 ? 1.3 : i === 1 || i === 2 ? .5 : 1; } });
+  const N = new Uint8Array(128), Z = new Uint8Array(128);   // 母音の番号、字の番号（SETS の順に 0〜29）
+  SETS.forEach((s, n) => { for (let i = 0; i < 5; i++) { const c = s.charCodeAt(i); N[c] = i; Z[c] = n * 5 + i; } });
+  // 相手に無い母音の重さ。すぐ隣と同じ母音のくり返しが減るのは軽く（.5）、違う母音が消えるのは重い（1）。い・う でも、飛ばしてよい弱い音でなければ同じ重さ。ん・っ・伸ばし の付いた音は 1.3
+  const lone = (s, i) => { const c = s.charCodeAt(i), v = N[c]; return Z[c] > 4 && Z[c] < 10 ? 1.3 : (i && N[s.charCodeAt(i - 1)] === v) || (i + 1 < s.length && N[s.charCodeAt(i + 1)] === v) ? .5 : 1; };
   // 母音どうしのずれ。カタカナの足した音は、飛ばしても1拍ぶんの長さが残る。向かいに拍（ん・っ・ー など）があれば釣り合い（フィ|ル|タ と い|ん|マン）、何も無ければ .5 ずれる
   // PAIR は「向かいに拍がある時だけ飛ばす」設定の表。もとの言葉にもある音は、どちらの設定でも、向かいに拍がある時しか飛ばさない
   const near = (a, b) => a === b ? 0 : 'uou iei'.includes('aiueo'[a] + 'aiueo'[b]) ? .7 : 1.4;
   const table = only => Float32Array.from({ length: 900 }, (_, n) => { const a = n / 30 | 0, b = n % 30, s = Math.max(a, b) / 5 | 0; return near(a % 5, b % 5) + (Math.min(a, b) > 4 || s < 3 ? 0 : s === 5 || (s === 4 && only) ? 99 : .5); });
   const FREE = table(false), PAIR = table(true);
-  const G = Array.from({ length: 65 }, () => new Float32Array(65));
+  const G = Array.from({ length: 65 }, () => new Float32Array(65)), LB = new Float32Array(65), ZB = new Uint8Array(65), beat = z => z > 4 && z < 10;
   function fill(a, b, S) {
     const n = a.length, m = b.length;
-    for (let j = 1; j <= m; j++) G[0][j] = G[0][j - 1] + W[b.charCodeAt(j - 1)];
-    for (let i = 1; i <= n; i++) {
-      const x = a.charCodeAt(i - 1), wx = W[x], zx = Z[x] * 30, up = G[i - 1], row = G[i];
+    for (let j = 1; j <= m; j++) { ZB[j] = Z[b.charCodeAt(j - 1)]; G[0][j] = G[0][j - 1] + (LB[j] = lone(b, j - 1)); }
+    for (let i = 1, p = 9; i <= n; i++) {
+      const x = Z[a.charCodeAt(i - 1)], wx = lone(a, i - 1), up = G[i - 1], row = G[i], bx = beat(x);
       row[0] = up[0] + wx;
-      for (let j = 1; j <= m; j++) { const z = b.charCodeAt(j - 1); row[j] = Math.min(up[j - 1] + S[zx + Z[z]], up[j] + wx, row[j - 1] + W[z]); }
+      for (let j = 1; j <= m; j++) {
+        const z = ZB[j]; let v = Math.min(up[j - 1] + S[x * 30 + z], up[j] + wx, row[j - 1] + LB[j]);
+        // 相手に無い母音の向かいに、拍（ん・っ・伸ばし）がある時は軽い。同じ母音のくり返しなら .25（花咲か と アンダー）、違う母音なら .5
+        if (bx && j > 1 && ZB[j - 1] < 5 && !beat(z)) v = Math.min(v, up[j - 2] + S[x * 30 + ZB[j - 1]] + (z % 5 === ZB[j - 1] ? .25 : .5));
+        else if (!bx && i > 1 && p < 5 && beat(z)) v = Math.min(v, G[i - 2][j - 1] + S[p * 30 + z] + (x % 5 === p ? .25 : .5));
+        row[j] = v;
+      }
+      p = x;
     }
     return G[n][m];
   }
@@ -364,8 +373,8 @@
   }
   // 言葉の長さ。ふつうの音は1、「ん・っ・ー」と伸ばしは半分で数える
   const beats = y => morae(y).reduce((a, m) => a + (m.v ? 1 : .5), 0);
-  // 「きっちり」で許す、途中のずれの合計。母音が6つまでの言葉は1音分、それより長い言葉は母音が1つ増えるごとに半音分ずつ足す
-  const allow = y => Math.max(1, (morae(y).filter(x => x.v).length - 4) / 2);
+  // 「きっちり」で許す、途中のずれの合計。母音が5つまでの言葉は1音分に届かない所まで（くり返し1つか、似た母音への入れ替わり1つ）。6つで1音分、そこから母音が1つ増えるごとに半音分ずつ足す
+  const allow = y => { const n = morae(y).filter(x => x.v).length; return n < 6 ? .75 : (n - 4) / 2; };
 
   // リストを少しずつ足せるように、空の db に add していく。idx は、最後の2母音と先頭の母音（125通り）ごとの語の番号。先頭の母音は、どの読み方でも変わらない
   const tail = v => N[v.charCodeAt(v.length - 2)] * 5 + N[v.charCodeAt(v.length - 1)], shelf = v => tail(v) * 5 + N[v.charCodeAt(0)];

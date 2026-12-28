@@ -161,7 +161,7 @@ for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲か
 // beat は種類ではなく、足した音を「相手の同じ場所に ん・っ・ー がある時だけ」飛ばす設定
 const GROUPS = [
   ['ふつうに話しても消える音', ['iki', '息だけになる音（ほとんど）', 'くつ[し]た', 'が[く]せい'], ['half', '息だけになる音（ときどき）', 'まか[ふ]しぎ'], ['ai', 'くっつく い', 'か[い]しゃ']],
-  ['カタカナで足した音', 'す ず つ く ぐ ふ ぷ ぶ む ぬ る ち じ しゅ と ど', ['beat', '相手の同じ場所に ん・っ・ー がある時だけ', 'フィ[ル]タ', 'い[ん]マン']],
+  ['カタカナで足した音', 'す ず つ く ぐ ふ ぷ ぶ む ぬ る ち じ しゅ と ど', ['beat', '相手の同じ場所に ん・っ・ー がある時だけ', 'マ[ル]ボロ', 'ア[ン]ドロ']],
   ['英語っぽく言うと弱い音', ['me', 'ン の前', 'シー[ズ]ン', 'テイ[メ]ント'], ['er', 'リー・ラル などの前', 'バッ[テ]リー'], ['end', '言葉の最後', 'メンソー[ル]']],
   ['もとの言葉にもある音', ['moto', '相手の同じ場所に ん・っ・ー がある時だけ', 'アンダ[ル]シア']]];
 const ADDED = GROUPS[1][1].split(' '), KEYS = [...Object.keys(Rhyme.DROPS), 'beat'], bits = a => a.reduce((n, k) => n | (Rhyme.DROPS[k] || 0), 0);
@@ -203,7 +203,7 @@ function strip(yomi) {
   box.style.setProperty('--fs', `clamp(13px,${(58 / Math.max(6, m.length)).toFixed(1)}vw,38px)`);
   box.setAttribute('aria-label', '母音の並び ' + m.filter(x => x.v).map(x => KANA[x.v]).join('・'));
 }
-function rule() { $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${Rhyme.allow(Rhyme.say(cur.yomi, cur.word))}音分までの言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + note; }
+function rule() { const a = Rhyme.allow(Rhyme.say(cur.yomi, cur.word)); $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${a < 1 ? '1音分より小さい' : a + '音分までの'}言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + note; }
 
 // 言葉 → 読み → 検索
 function ask() {
