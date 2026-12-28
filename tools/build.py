@@ -149,7 +149,7 @@ def write_site(rows, meta):
         rs.sort(key=lambda r: -r['f'])
         (OUT / f'words-{i}.csv').write_text('word,yomi,known,kind\n' + ''.join(f"{r['w']},{'' if hira(r['w']) == r['y'] else r['y']},{r['f']},{r['k']}\n" for r in rs), encoding='utf8')
     man = str(len(rows) // 10000)
-    ver = hashlib.sha256(b''.join((OUT / n).read_bytes() for n in ('engine.js', 'worker.js'))).hexdigest()[:8]   # プログラムを変えたときだけ変わる番号
+    ver = hashlib.sha256(b''.join((OUT / n).read_bytes() for n in ('moto.js', 'engine.js', 'worker.js'))).hexdigest()[:8]   # プログラムを変えたときだけ変わる番号
     for name in ('index.html', 'licenses.txt'):
         p = OUT / name; t = p.read_text(encoding='utf8')
         for a, b in (('{{語数}}', man), ('{{版}}', ver), ('{{JMdict版}}', meta['jmdict']), ('{{更新日}}', meta['updated'])): t = t.replace(a, b)

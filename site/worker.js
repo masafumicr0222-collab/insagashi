@@ -1,5 +1,5 @@
 // 単語リストの読み込みと検索は、画面が固まらないようにここで行う
-importScripts('engine.js' + location.search);   // ?v=… は、更新のあとに古い engine.js が残って混ざるのを防ぐ
+importScripts('moto.js' + location.search, 'engine.js' + location.search);   // ?v=… は、更新のあとに古い engine.js が残って混ざるのを防ぐ
 const db = Rhyme.create();
 const dec = new TextDecoder();
 
