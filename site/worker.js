@@ -26,12 +26,12 @@ let wide = false, two = false, busy = false;
 async function more() {
   if (!wide || !two || busy) return;
   busy = true;
-  try { await load('words-3.csv', 9.2e6, 3); } catch (e) { busy = false; postMessage({ type: 'error', part: 3 }); }
+  try { await load('words-3.csv', 10.5e6, 3); } catch (e) { busy = false; postMessage({ type: 'error', part: 3 }); }
 }
 (async () => {
   try {
-    await load('words-1.csv', 8.5e6, 1);
-    await load('words-2.csv', 10.2e6, 2);
+    await load('words-1.csv', 9.0e6, 1);
+    await load('words-2.csv', 11.5e6, 2);
     two = true; more();
   } catch (e) { postMessage({ type: 'error', part: db.rows.length ? 2 : 1 }); }
 })();

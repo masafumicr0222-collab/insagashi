@@ -31,7 +31,7 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.ja
    最初の一覧は jamdict-data（2021年4月版）と mozcdic-ut-edict2（2026年7月版）から作り、その後は上の版で更新しています。
    人名の知られ具合の推定には、JMnedict（2021年4月版。EDRDG、同じ条件）も使いました。
 
-6. dic-nico-intersection-pixiv（スラングとミームの一部）
+6. dic-nico-intersection-pixiv（スラングとミームの一部、作品名や登場人物の名前など）
    ncaq　https://github.com/ncaq/dic-nico-intersection-pixiv （2024年4月版）
    GoodLight999　https://github.com/GoodLight999/dic-nico-intersection-pixiv （2026年8月版）
    元の項目：ニコニコ大百科 https://dic.nicovideo.jp/ 、ピクシブ百科事典 https://dic.pixiv.net/
@@ -41,7 +41,7 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.ja
    UniDic　Copyright (c) 2011-2017, The UniDic Consortium　https://clrd.ninjal.ac.jp/unidic/
    条件：GPL・LGPL・BSD のうち BSD。下の「UniDic」の全文
 
-知られ具合と読みを決めるとき、SudachiDict と SKK辞書も手がかりにしました。
+知られ具合と読みを決めるとき、SudachiDict、SKK辞書、mozcdic-ut-personal-names も手がかりにしました。
 ほかに、スラングなど手作業で足した言葉があります。
 
 ========================================================================
