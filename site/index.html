@@ -310,7 +310,7 @@ function draw(n) {
     M.forEach((k, j) => m.append(el('span', x.drop.includes(j) ? 'z' : k.v && x.on[j] ? 'c ' + k.v.toUpperCase() : '', k.k)));
     const s = el('div', 'w'); s.append(link(x)); a.append(s, m);
     p.append(el('b', '', x.gap ? `最後${x.t}音` : '全部一致'), x.gap ? `先頭${x.h}音` : `${M.length}拍`);
-    if (x.gap) p.append(el('br'), `ずれ${x.gap}`);
+    if (x.gap) p.append(el('br'), `ずれ${Math.round(x.gap * 10) / 10}`);
     b.type = 'button'; b.setAttribute('aria-label', x.s + 'をためる'); b.setAttribute('aria-pressed', keep.includes(x.s)); b.dataset.s = x.s;
     b.onclick = () => { keep = keep.includes(x.s) ? keep.filter(k => k !== x.s) : [...keep, x.s]; kept(); };
     g.type = 'button'; g.title = 'この言葉で探す'; g.setAttribute('aria-label', x.s + 'で探す'); g.onclick = () => hop([...(path.length ? path : [[cur.word, cur.yomi]]), [x.s, x.r]]);
