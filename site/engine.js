@@ -1,8 +1,8 @@
 // 韻エンジン: 読み仮名 → 拍の並び → 点数
 // 1拍ずつ向かい合わせて比べる。ん・っ・伸ばし（ー と、ああ・いい・うう・ええ・おお・おう）には母音が無いが、1拍ぶんの場所は取る
 //   向かいに拍があれば釣り合う（コ|モ|ド|オ|オ|ト|カ|ゲ と ほ|ん|の|ちょ|っ|と|だ|け は、8拍どうしで全部合う）
-//   向かいに何も無ければ、ん と っ は、その拍が抜けた分だけ少しずれる（簡単に回答 は9拍なので、6拍の かかり太鼓 とは「全部一致」にならない）。っ は半拍とみなして、ん の半分
-//   1つ余るだけなら、耳ではほとんど気にならない（伊能忠敬 と 日本の漫画家）。踏まれている組にもよくあるので、同じ母音のくり返しが余る時（0.5）より軽くする
+//   向かいに何も無ければ、ん と っ は、その拍が抜けた分だけずれる（簡単に回答 は9拍なので、6拍の かかり太鼓 とは「全部一致」にならない）。っ は半拍とみなして、ん の半分
+//   ただし、余るのが1つだけなら、耳ではほとんど気にならない（伊能忠敬 と 日本の漫画家）。だから、最初の1つは半分の重さにして、2つ目からは元の重さで数える
 //   伸ばしは、言い方で長くも短くもなるので、向かいに何も無くてもずれない（東京タワー は「とーきょーたわー」でも「ときょたわ」でもよい）
 // えい は「えー」と「え・い」の両方で試す
 // 「思う」の う（動詞の終わり）と「子牛・足の裏」の う（次の言葉の頭）は、お の後でも、伸ばしと う の両方で試す。「言う」は「ゆう」と読み、この う も両方で試す
@@ -18,7 +18,7 @@
 //   end・endo: 言葉の最後にある、足した音。end は う・い（メンソール の ル）、endo は ト・ド（カースト の ト）。ラップの行の終わりで余る音は い・う がほとんどで、あ・え・お は見つからないという調べ（Kawahara 2007）から、endo は、はじめは飛ばさない
 // はじめの設定は、「きっちり」が iki・half・ai・oku と、足した音（相手の同じ場所に拍がある時だけ）。「ゆるめ」は endo のほか全部。英字で書く部分もカタカナとみなす
 // 途中のずれの重さ（1 = 母音1つ分。表は W）
-//   向かいに何も無い拍: 母音 1（すぐ隣と同じ母音のくり返しなら 0.5。ん・っ の付いた音は、くり返しでも 1）、ん 0.25、っ 0.125、伸ばし 0、飛ばした音 0.25〜0.5
+//   向かいに何も無い拍: 母音 1（すぐ隣と同じ母音のくり返しなら 0.5。ん・っ の付いた音は、くり返しでも 1）、ん 0.5（最初の1つは 0.25）、っ 0.25（最初の1つは 0.125）、伸ばし 0、飛ばした音 0.25〜0.5
 //     ん ＞ っ ＞ 伸ばし の順は、商標の「似ている・似ていない」の審決を数えた調べとも合う（パテント 2012年9月号。1拍足した時に別の名前とされた割合は、ん 37%、っ 30%、伸ばし 23%）
 //   母音の向かいに ん・っ・伸ばし: すぐ前と同じ母音なら 0、違う母音なら ん・っ 0.25、伸ばし 0.5（さい を さー にはしない）
 //   母音の向かいに別の母音: 1.5（お↔う と え↔い は 0.75）
@@ -351,7 +351,8 @@
   // 重さは、8 で母音1つ分の整数。配列は SETS の順（1番から: ん・っ・伸ばし・息だけの音・くっつく い・英語で弱い音・足した音・もとの言葉にもある音）
   const W = {
     one: 8, rep: 4,                     // 向かいに何も無い母音。すぐ隣と同じ母音のくり返しなら rep
-    alone: [0, 2, 1, 0, 2, 4, 4, 4],    // 向かいに何も無い、母音の無い拍。もとの言葉にもある音は、向かいに拍が無いと飛ばせない
+    alone: [0, 4, 2, 0, 2, 4, 4, 4],    // 向かいに何も無い、母音の無い拍。もとの言葉にもある音は、向かいに拍が無いと飛ばせない
+    first: [0, 2, 1],                   // 向かいに何も無い ん・っ のうち、最初の1つだけは半分
     near: 6, sub: 12,                    // 母音の向かいに別の母音。お↔う と え↔い は near
     same: [0, 0, 0, 0, 2, 4, 4, 4, 4],  // 母音の向かいに、母音の無い拍。すぐ前と同じ母音の時
     other: [0, 2, 2, 4, 6, 8, 8, 8, 8], // 　〃　違う母音の時
@@ -370,23 +371,23 @@
   }
   const only = pair => Int32Array.from({ length: K }, (_, a) => { const x = a / 5 | 0; return x === 8 || (x === 7 && pair) ? NO : W.alone[x] * UNIT + (x === 3 ? 1 : 0); });
   const FREE = only(false), PAIR = only(true);   // PAIR: 足した音は、向かいに拍がある時だけ飛ばす。もとの言葉にもある音は、どちらでもそうする
-  const side = () => ({ z: new Uint8Array(MAX), w: new Int32Array(MAX), v: new Uint8Array(MAX), n: 0, m: 0 }), QQ = side(), EE = side();   // z: 拍の番号、w: 向かいに何も無い時の重さ、v: 母音だけ、n: 拍の数、m: 母音の数
+  const side = () => ({ z: new Uint8Array(MAX), w: new Int32Array(MAX), h: new Int32Array(MAX), v: new Uint8Array(MAX), n: 0, m: 0 }), QQ = side(), EE = side();   // z: 拍の番号、w: 向かいに何も無い時の重さ、h: 最初の1つの時の軽い重さ（ん・っ だけ）、v: 母音だけ、n: 拍の数、m: 母音の数
   function put(o, s) {
     let m = 0; const n = Math.min(MAX - 1, s.length);
     for (let i = 0; i < n; i++) { const c = o.z[i] = Z[s.charCodeAt(i)]; if (c < 5) o.v[m++] = c; }
     o.n = n; o.m = m; return o;
   }
   function weigh(o, S) {
-    const { z, w, v, n, m } = o;
+    const { z, w, h, v, n, m } = o;
     for (let i = 0, k = 0; i < n; i++) {
-      const c = z[i];
+      const c = z[i]; h[i] = c > 4 && c < 15 ? W.first[c / 5 | 0] * UNIT : NO;
       if (c > 4) { w[i] = S[c]; continue; }
       const next = i + 1 < n ? z[i + 1] : 0;   // ん・っ の付いた音は、くり返しでも軽くしない
       w[i] = UNIT * (!(next > 4 && next < 15) && ((k && v[k - 1] === c) || (k + 1 < m && v[k + 1] === c)) ? W.rep : W.one); k++;
     }
     const e = z[n - 1]; if (e > 4 && e < 10) z[n - 1] = LAST + e - 5;
   }
-  const G = Array.from({ length: MAX }, () => new Int32Array(MAX));
+  const grid = () => Array.from({ length: MAX }, () => new Int32Array(MAX)), G = grid(), H = grid(), EASE = (W.alone[1] - W.first[1]) * UNIT;   // G: 軽い重さを使う前、H: 使った後
   // ずれの合計。top を超えると分かったら、そこでやめる
   function fill(a, b, top) {
     const n = a.n, m = b.n, A = a.z, B = b.z, wa = a.w, wb = b.w, r0 = G[0];
@@ -402,13 +403,33 @@
     }
     return G[n][m];
   }
+  // 向かいに何も無い ん・っ の、最初の1つを軽くした時のずれ。fill の続きとして呼ぶ
+  function ease(a, b) {
+    const n = a.n, m = b.n, A = a.z, B = b.z, wa = a.w, wb = b.w, ha = a.h, hb = b.h, h0 = H[0], g0 = G[0]; h0[0] = NO;
+    for (let j = 0; j < m; j++) { const u = h0[j] + wb[j], v = g0[j] + hb[j]; h0[j + 1] = u < v ? u : v; }
+    for (let i = 0; i < n; i++) {
+      const x = A[i] * KK, w = wa[i], h = ha[i], gu = G[i], hu = H[i], g = G[i + 1], row = H[i + 1];
+      let v = hu[0] + w, u = gu[0] + h; if (u < v) v = u; row[0] = v;
+      for (let j = 0; j < m; j++) {
+        v += wb[j];
+        u = g[j] + hb[j]; if (u < v) v = u;
+        u = hu[j] + TAB[x + B[j]]; if (u < v) v = u;
+        u = hu[j + 1] + w; if (u < v) v = u;
+        u = gu[j + 1] + h; if (u < v) v = u;
+        row[j + 1] = v;
+      }
+    }
+    return Math.min(G[n][m], H[n][m]);
+  }
   // 並べ方を後ろからたどる。[a の拍, b の拍] の列で、向かいに何も無ければ -1
   function way(a, b) {
-    const o = []; let i = a.n, j = b.n;
+    const o = []; let i = a.n, j = b.n, L = H[i][j] < G[i][j] ? H : G;
     while (i || j) {
-      const g = G[i][j];
-      if (i && j && G[i - 1][j - 1] + TAB[a.z[i - 1] * KK + b.z[j - 1]] === g) o.push([--i, --j]);
-      else if (i && G[i - 1][j] + a.w[i - 1] === g) o.push([--i, -1]); else o.push([-1, --j]);
+      const g = L[i][j];
+      if (i && j && L[i - 1][j - 1] + TAB[a.z[i - 1] * KK + b.z[j - 1]] === g) o.push([--i, --j]);
+      else if (i && L[i - 1][j] + a.w[i - 1] === g) o.push([--i, -1]);
+      else if (j && L[i][j - 1] + b.w[j - 1] === g) o.push([-1, --j]);
+      else { L = G; if (i && G[i - 1][j] + a.h[i - 1] === g) o.push([--i, -1]); else o.push([-1, --j]); }   // ここで軽い重さを使った
     }
     return o;
   }
@@ -432,7 +453,7 @@
   }
   // b のどの拍が a と合っているか（色を塗る所）
   function paired(a, b, pair) {
-    const S = pair ? PAIR : FREE, x = put(QQ, a), y = put(EE, b), on = Array(y.n).fill(false); weigh(x, S); weigh(y, S); fill(x, y, NO);
+    const S = pair ? PAIR : FREE, x = put(QQ, a), y = put(EE, b), on = Array(y.n).fill(false); weigh(x, S); weigh(y, S); fill(x, y, NO); ease(x, y);
     for (const [i, j] of way(x, y)) if (i >= 0 && j >= 0) on[j] = TAB[x.z[i] * KK + y.z[j]] < UNIT;
     return on;
   }
@@ -515,7 +536,8 @@
           const b = put(EE, vs[j]), m = b.m, more = (qh + (need[j] >> 25 & 3)) * W.one / 4;   // half・oku の音は、飛ばしても少しだけずれる
           if (b.v[0] !== v0 || tail(b) !== at || m < lo || m > hi || Math.abs(b.n - a.n) + more > room) continue;
           weigh(b, S);
-          const sum = fill(a, b, (room - more + 1) * UNIT - 1), gap = ((sum >> 8) + more) / W.one;
+          if (fill(a, b, (room - more + 1) * UNIT - 1 + EASE) === NO) continue;
+          const sum = ease(a, b), gap = ((sum >> 8) + more) / W.one;
           if (gap > limit) continue;
           if (!ok) {
             if (r.y === y || r.y.includes(y) || (r.y.length > 3 && y.includes(r.y))) break;
