@@ -306,14 +306,10 @@ function draw(n) {
   if (!from) ul.replaceChildren();
   for (const x of list.slice(from, shown)) {
     const li = el('li'), a = el('div'), m = el('div', 'm'), p = el('div', 'p'), b = el('button', '', '＋'), g = el('button', 'go', '探す');
-    const M = Rhyme.morae(x.y, x.split), D = x.drop, N = M.filter((k, j) => k.v && !D.includes(j)).length; let i = 0;
-    M.forEach((k, j) => {
-      if (D.includes(j)) { m.append(el('span', 'z', k.k)); return; }
-      const on = k.v && x.on[i]; m.append(el('span', on ? 'c ' + k.v.toUpperCase() : '', k.k)); if (k.v) i++;
-    });
+    const M = Rhyme.morae(x.y, x.split);
+    M.forEach((k, j) => m.append(el('span', x.drop.includes(j) ? 'z' : k.v && x.on[j] ? 'c ' + k.v.toUpperCase() : '', k.k)));
     const s = el('div', 'w'); s.append(link(x)); a.append(s, m);
-    const all = x.h === N && x.t === N && !x.gap;
-    p.append(el('b', '', all ? '全部一致' : `最後${x.t}音`), all ? `${N}音` : `先頭${x.h}音`);
+    p.append(el('b', '', x.gap ? `最後${x.t}音` : '全部一致'), x.gap ? `先頭${x.h}音` : `${M.length}拍`);
     if (x.gap) p.append(el('br'), `ずれ${x.gap}`);
     b.type = 'button'; b.setAttribute('aria-label', x.s + 'をためる'); b.setAttribute('aria-pressed', keep.includes(x.s)); b.dataset.s = x.s;
     b.onclick = () => { keep = keep.includes(x.s) ? keep.filter(k => k !== x.s) : [...keep, x.s]; kept(); };
