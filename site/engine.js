@@ -1,7 +1,8 @@
 // 韻エンジン: 読み仮名 → 拍の並び → 点数
 // 1拍ずつ向かい合わせて比べる。ん・っ・伸ばし（ー と、ああ・いい・うう・ええ・おお・おう）には母音が無いが、1拍ぶんの場所は取る
 //   向かいに拍があれば釣り合う（コ|モ|ド|オ|オ|ト|カ|ゲ と ほ|ん|の|ちょ|っ|と|だ|け は、8拍どうしで全部合う）
-//   向かいに何も無ければ、その拍が抜けた分だけずれる（簡単に回答 は9拍なので、6拍の かかり太鼓 とは合わない）
+//   向かいに何も無ければ、ん と っ は、その拍が抜けた分だけずれる（簡単に回答 は9拍なので、6拍の かかり太鼓 とは合わない）。っ は半拍とみなして、ん の半分
+//   伸ばしは、言い方で長くも短くもなるので、向かいに何も無くてもずれない（東京タワー は「とーきょーたわー」でも「ときょたわ」でもよい）
 // えい は「えー」と「え・い」の両方で試す
 // 「思う」の う（動詞の終わり）と「子牛・足の裏」の う（次の言葉の頭）は、お の後でも、伸ばしと う の両方で試す。「言う」は「ゆう」と読み、この う も両方で試す
 // 飛ばせる音は、消えるわけの違いで分ける（KINDS）。どれを飛ばすかは、ページの「飛ばす音を選ぶ」で「きっちり」と「ゆるめ」のそれぞれに決められる。先頭の拍は飛ばさない
@@ -16,8 +17,8 @@
 //   end・endo: 言葉の最後にある、足した音。end は う・い（メンソール の ル）、endo は ト・ド（カースト の ト）。ラップの行の終わりで余る音は い・う がほとんどで、あ・え・お は見つからないという調べ（Kawahara 2007）から、endo は、はじめは飛ばさない
 // はじめの設定は、「きっちり」が iki・half・ai・oku と、足した音（相手の同じ場所に拍がある時だけ）。「ゆるめ」は endo のほか全部。英字で書く部分もカタカナとみなす
 // 途中のずれの重さ（1 = 母音1つ分。表は W）
-//   向かいに何も無い拍: 母音 1（すぐ隣と同じ母音のくり返しなら 0.5。ん・っ・伸ばし の付いた音は、くり返しでも 1）、ん 0.5、っ・伸ばし 0.25、飛ばした音 0.25〜0.5
-//     ん ＞ っ ＞ 伸ばし の順は、商標の「似ている・似ていない」の審決を数えた調べから（パテント 2012年9月号。1拍足した時に別の名前とされた割合は、ん 37%、っ 30%、伸ばし 23%）
+//   向かいに何も無い拍: 母音 1（すぐ隣と同じ母音のくり返しなら 0.5。ん・っ の付いた音は、くり返しでも 1）、ん 0.5、っ 0.25、伸ばし 0、飛ばした音 0.25〜0.5
+//     ん ＞ っ ＞ 伸ばし の順は、商標の「似ている・似ていない」の審決を数えた調べとも合う（パテント 2012年9月号。1拍足した時に別の名前とされた割合は、ん 37%、っ 30%、伸ばし 23%）
 //   母音の向かいに ん・っ・伸ばし: すぐ前と同じ母音なら 0、違う母音なら ん・っ 0.25、伸ばし 0.5（さい を さー にはしない）
 //   母音の向かいに別の母音: 1.5（お↔う と え↔い は 0.75）
 (function (root) {
@@ -349,14 +350,14 @@
   // 重さは、4 で母音1つ分の整数。配列は SETS の順（1番から: ん・っ・伸ばし・息だけの音・くっつく い・英語で弱い音・足した音・もとの言葉にもある音）
   const W = {
     one: 4, rep: 2,                     // 向かいに何も無い母音。すぐ隣と同じ母音のくり返しなら rep
-    alone: [0, 2, 1, 1, 1, 2, 2, 2],    // 向かいに何も無い、母音の無い拍。もとの言葉にもある音は、向かいに拍が無いと飛ばせない
+    alone: [0, 2, 1, 0, 1, 2, 2, 2],    // 向かいに何も無い、母音の無い拍。もとの言葉にもある音は、向かいに拍が無いと飛ばせない
     near: 3, sub: 6,                    // 母音の向かいに別の母音。お↔う と え↔い は near
     same: [0, 0, 0, 0, 1, 2, 2, 2, 2],  // 母音の向かいに、母音の無い拍。すぐ前と同じ母音の時
     other: [0, 1, 1, 2, 3, 4, 4, 4, 4], // 　〃　違う母音の時
     drawl: [0, 0, 0, 0, 0, 1, 1, 1, 1], // 伸ばしの向かいに、母音の無い拍。ほかの、母音の無い拍どうしは 0（か[い]しゃ と か|ん|しゃ）
     end: 1                              // 言葉の最後の ん の向かいが母音の時に足す（火山 と 感謝）
   };
-  // 重さは UNIT 倍して足し、下の桁で「種類の違う拍が向かい合った数」を数える（並び順だけに使う。ん の向かいも ん の言葉が、少し上に来る）
+  // 重さは UNIT 倍して足し、下の桁で「種類の違う拍が向かい合った数」と「向かいに何も無い伸ばしの数」を数える（並び順だけに使う。ん の向かいも ん の言葉と、拍の数が同じ言葉が、少し上に来る）
   const UNIT = 256, NO = 1 << 20, MAX = 129, close = (a, b) => a === b ? 0 : 'uou iei'.includes('aiueo'[a] + 'aiueo'[b]) ? W.near : W.sub;
   const TAB = new Int32Array(KK * KK);
   for (let a = 0; a < KK; a++) for (let b = 0; b < KK; b++) {
@@ -366,7 +367,7 @@
     else { const k = x || z; c = (v === w ? W.same : W.other)[k] + (last ? W.end : 0); e = k === 3 && v === w ? 0 : 1; }
     TAB[a * KK + b] = c * UNIT + e;
   }
-  const only = pair => Int32Array.from({ length: K }, (_, a) => { const x = a / 5 | 0; return x === 8 || (x === 7 && pair) ? NO : W.alone[x] * UNIT; });
+  const only = pair => Int32Array.from({ length: K }, (_, a) => { const x = a / 5 | 0; return x === 8 || (x === 7 && pair) ? NO : W.alone[x] * UNIT + (x === 3 ? 1 : 0); });
   const FREE = only(false), PAIR = only(true);   // PAIR: 足した音は、向かいに拍がある時だけ飛ばす。もとの言葉にもある音は、どちらでもそうする
   const side = () => ({ z: new Uint8Array(MAX), w: new Int32Array(MAX), v: new Uint8Array(MAX), n: 0, m: 0 }), QQ = side(), EE = side();   // z: 拍の番号、w: 向かいに何も無い時の重さ、v: 母音だけ、n: 拍の数、m: 母音の数
   function put(o, s) {
@@ -379,8 +380,8 @@
     for (let i = 0, k = 0; i < n; i++) {
       const c = z[i];
       if (c > 4) { w[i] = S[c]; continue; }
-      const next = i + 1 < n ? z[i + 1] : 0;   // ん・っ・伸ばし の付いた音は、くり返しでも軽くしない
-      w[i] = UNIT * (!(next > 4 && next < 20) && ((k && v[k - 1] === c) || (k + 1 < m && v[k + 1] === c)) ? W.rep : W.one); k++;
+      const next = i + 1 < n ? z[i + 1] : 0;   // ん・っ の付いた音は、くり返しでも軽くしない
+      w[i] = UNIT * (!(next > 4 && next < 15) && ((k && v[k - 1] === c) || (k + 1 < m && v[k + 1] === c)) ? W.rep : W.one); k++;
     }
     const e = z[n - 1]; if (e > 4 && e < 10) z[n - 1] = LAST + e - 5;
   }
@@ -422,6 +423,12 @@
     while (s < top && (back ? a.v[a.m - 1 - s] === b.v[b.m - 1 - s] : a.v[s] === b.v[s])) s++;
     return Math.max(t, s);
   }
+  // 母音のずれだけの合計（飛ばした音の分も入れる）。どちらかが ん・っ・伸ばし の所は数えない
+  function vowelGap(a, b, p) {
+    const soft = z => z >= LAST || (z > 4 && z < 20); let s = 0;
+    for (const [i, j] of p) { const x = i < 0 ? 0 : a.z[i], z = j < 0 ? 0 : b.z[j]; if (!soft(x) && !soft(z)) s += (i < 0 ? b.w[j] : j < 0 ? a.w[i] : TAB[x * KK + z]) >> 8; }
+    return s / 4;
+  }
   // b のどの拍が a と合っているか（色を塗る所）
   function paired(a, b, pair) {
     const S = pair ? PAIR : FREE, x = put(QQ, a), y = put(EE, b), on = Array(y.n).fill(false); weigh(x, S); weigh(y, S); fill(x, y, NO);
@@ -439,8 +446,10 @@
   }
   // 言葉の長さ。比べる言葉を先にしぼる時に使う。ふつうの音は1、「ん・っ・ー」と伸ばしは半分で数える
   const beats = y => morae(y).reduce((a, m) => a + (m.v ? 1 : .5), 0);
-  // 「きっちり」で許す、途中のずれの合計。母音が5つまでの言葉は1音分に届かない所まで（くり返し1つか、似た母音への入れ替わり1つ）。6つで1音分、そこから母音が1つ増えるごとに半音分ずつ足す。ん・っ・伸ばし の分は、1〜2つで0.25、3〜4つで0.5のように足す
-  const allow = y => { const m = morae(y), n = m.filter(x => x.v).length; return (n < 6 ? .75 : (n - 4) / 2) + (m.length - n + 1 >> 1) / 4; };
+  // 「きっちり」で許す、途中のずれの合計。[母音のずれだけの上限, 全部の上限]
+  //   母音のずれ（飛ばした音の分も入れる）: 母音が5つまでの言葉は1音分に届かない所まで（くり返し1つか、似た母音への入れ替わり1つ）。6つで1音分、そこから母音が1つ増えるごとに半音分ずつ足す
+  //   全部: その上に、ん・っ・伸ばし が1〜2つで0.25、3〜4つで0.5のように足す。足した分は、母音のずれには使えない（ぷ が抜ける サプライヤー は、サラリーマン に入れない）
+  const allow = y => { const m = morae(y), n = m.filter(x => x.v).length, base = n < 6 ? .75 : (n - 4) / 2; return [base, base + (m.length - n + 1 >> 1) / 4]; };
 
   // リストを少しずつ足せるように、空の db に add していく。idx は、最後の2母音と先頭の母音（125通り）ごとの語の番号。先頭の母音は、どの読み方でも変わらない
   const tail = o => o.v[o.m - 2] * 5 + o.v[o.m - 1], shelf = o => tail(o) * 5 + o.v[0];
@@ -492,7 +501,7 @@
     const qs = forms(qy, word, cut).filter(q => !(q.need & off));
     if (!qs.length) return [];
     const seen = new Map(), endK = y.slice(-2), endC = word.slice(-1), end3 = y.slice(-3), endKanji = /[一-龠々]/.test(endC);
-    const len = beats(qy), minR = o.strict ? .75 : .7, limit = (o.gap || (o.strict ? allow(qy) : 40)) + 1e-4, S = o.beat ?? o.strict ? PAIR : FREE; // 長さの比の下限と、ずれの上限
+    const len = beats(qy), minR = o.strict ? .75 : .7, [base1, all1] = o.gap ? [o.gap, o.gap] : o.strict ? allow(qy) : [40, 40], limit = all1 + 1e-4, S = o.beat ?? o.strict ? PAIR : FREE; // 長さの比の下限と、ずれの上限
     for (const q of qs) {
       const a = put(QQ, q.v), n = a.m, qh = q.need >> 25 & 3, T = Math.min(5, n), H = Math.min(3, n), lo = Math.max(2, n * .55, o.min), hi = Math.min(n * 1.7 + 1, o.max), at = tail(a), v0 = a.v[0], room = limit * 4 | 0;
       weigh(a, S);
@@ -513,7 +522,8 @@
             if (r.s.endsWith(endC) && (endKanji ? r.y.endsWith(endK) : r.y.endsWith(end3))) break;
             ok = true;
           }
-          const p = way(a, b), t = run(a, b, p, true), h = run(a, b, p, false);
+          const p = way(a, b); if (base1 < all1 && vowelGap(a, b, p) + more / 4 > base1) continue;
+          const t = run(a, b, p, true), h = run(a, b, p, false);
           // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に（拍の数が同じなら、同じ長さとみなす）
           const even = Math.max(ratio, Math.min(a.n, b.n) / Math.max(a.n, b.n)), base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - even) - (sum & 255);
           const old = seen.get(r);

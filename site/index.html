@@ -241,7 +241,7 @@ function strip(yomi) {
   box.style.setProperty('--fs', `clamp(13px,${(58 / Math.max(6, m.length)).toFixed(1)}vw,38px)`);
   box.setAttribute('aria-label', '母音の並び ' + m.filter(x => x.v).map(x => KANA[x.v]).join('・'));
 }
-function rule() { const a = Rhyme.allow(Rhyme.say(cur.yomi, cur.word)); $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${a < 1 ? '1音分より小さい' : a + '音分までの'}言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + note; }
+function rule() { const [v, a] = Rhyme.allow(Rhyme.say(cur.yomi, cur.word)); $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${a < 1 ? '1音分より小さい' : a > v ? `${a}音分まで（母音だけなら${v}音分まで）の` : a + '音分までの'}言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + note; }
 
 // 言葉 → 読み → 検索
 function ask() {
