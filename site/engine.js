@@ -14,7 +14,8 @@
 //     残す（約6割）: 桃色・遺産 のように、そこから次の言葉が始まる い
 //   す〜ど: カタカナで足した音。英語には無い母音で、英語っぽく言えば消える。消えても1拍ぶんの長さは残るので、相手の同じ場所に ん・っ・ー などの拍がある時に釣り合う（フィ[ル]タ と い[ん]マン）
 //   moto: カタカナの う段 で、もとの言葉にもある音（アンダルシア の ル、ヒグマ の グ）。moto.js の一覧で見分ける。相手の同じ場所に拍がある時だけ飛ばす
-//   mae: 最後の母音のすぐ前にある い・う（みそづけ の づ、パエリア の リ）。出てきた言葉の側だけ飛ばす。先に言った音が後の言葉で消えると気になるが、後の言葉で軽い音が1つ増えるのは気にならない（関西予選 → ザマア味噌付け は合うが、逆の順番では合わない）
+//   mae: 最後の母音のすぐ前にある い・う（みそづけ の づ、パエリア の リ）。後に言う言葉の側だけ飛ばす。先に言った音が後の言葉で消えると気になるが、後の言葉で軽い音が1つ増えるのは気にならない（関西予選 → ザマア味噌付け は合うが、逆の順番では合わない）
+//     だから、合う順番も一緒に返す。ord は 1: 出てきた言葉を後に言う時だけ合う（後）、-1: 出てきた言葉を先に言う時だけ合う（先）、0: どちらの順でも合う
 //     相手の同じ場所に拍があれば 0.5、無ければ 0.75 ずれると数える。最後の2つの母音の間の拍が、相手より2つ以上多い言葉（映画館内 に対する 生活番組）は出さない
 //   me・er: 英語では弱い母音。ン の前（メント の メ、シーズン の ズ）と、〜リー・〜ラル などの前の母音
 //   end・endo: 言葉の最後にある、足した音。end は う・い（メンソール の ル）、endo は ト・ド（カースト の ト）。ラップの行の終わりで余る音は い・う がほとんどで、あ・え・お は見つからないという調べ（Kawahara 2007）から、endo は、はじめは飛ばさない
@@ -277,8 +278,8 @@
   // カタカナのウイ（ウイルス、ツイスト、クイズ）は い のほうが強い。スイカ・スイセン は「水」の すい
   const WI = /^すい(?:か|せん|れん|ぎゅう|すい|とう|ちゅう)/;
 
-  // 飛ばせる音の一覧。kind は種類。ask は、踏みたい言葉（先に言う言葉）の時
-  function marks(m, y, s, mask, ask) {
+  // 飛ばせる音の一覧。kind は種類
+  function marks(m, y, s, mask) {
     const out = [], pos = [], air = breath(m); let p = 0, own = null, ini = null;
     for (const x of m) { pos.push(p); p += x.k.length; }
     const push = (i, ...k) => out.push({ i, kind: k.reduce((a, x) => a | DROPS[x], 0) });
@@ -314,8 +315,8 @@
         || ((nx.k === 'れ' || nx.k === 'ら') && n2 === 'ん' && m[i + 3] && 'とす'.includes(m[i + 3].k) && !'ばいかあ'.includes(x.k))
         || (x.k === 'め' && nx.k === 'ら' && pv === 'か') || (x.k === 'こ' && nx.k === 'れ' && n2 === 'ー' && pv === 'ちょ')) push(i, 'er');
     }
-    // 最後の母音のすぐ前にある い・う。後に言う言葉だけ
-    const u = lastV - 1; if (!ask && u > firstV && (m[u].v === 'i' || m[u].v === 'u') && !out.some(o => o.i === u)) push(u, 'mae');
+    // 最後の母音のすぐ前にある い・う
+    const u = lastV - 1; if (u > firstV && (m[u].v === 'i' || m[u].v === 'u') && !out.some(o => o.i === u)) push(u, 'mae');
     // 言葉の最後にある、足した音（メンソール の ル、カースト の ト）。後ろに何も無い時だけ
     const e = lastV, x = m[e], id = mask ? mask[pos[e]] : 0;
     if (id && id < 100 && e === m.length - 1 && e > firstV + 2 && mask[pos[e - 1]] === id) {
@@ -323,15 +324,15 @@
     }
     return out;
   }
-  // 踏みたい言葉の中で、飛ばす種類の組 use で飛ばせる音の場所
-  const weak = (m, y, s, use) => marks(m, y, s, s && LOAN.test(s) ? loan(y, s) : null, true).filter(x => !(x.kind & ~use)).map(x => x.i);
+  // 飛ばす種類の組 use で、飛ばせる音の場所
+  const weak = (m, y, s, use) => marks(m, y, s, s && LOAN.test(s) ? loan(y, s) : null).filter(x => !(x.kind & ~use)).map(x => x.i);
 
   // その言葉の読み方の候補。y は発音に近い読み、cut は伸ばさずに読める う の場所。0番はそのまま、あとは えい・おう を割ったもの・飛ばせる音を飛ばしたもの（3つまで）。need は、その読み方で飛ばしている音の種類
-  function forms(y, s, cut, ask) {
+  function forms(y, s, cut) {
     const ei = eis(y), ways = [NONE];
     if (ei.length) ways.push(ei);
     if (cut.length) for (const w of ways.slice()) ways.push(w.concat(cut));
-    const mask = s && LOAN.test(s) ? loan(y, s) : null, out = [], all = ways.map(split => { const m = morae(y, split); return { split, m, w: marks(m, y, s, mask, ask) }; });
+    const mask = s && LOAN.test(s) ? loan(y, s) : null, out = [], all = ways.map(split => { const m = morae(y, split); return { split, m, w: marks(m, y, s, mask) }; });
     // 同じ拍の並びは、要る種類がより少ないものがまだ無いときだけ足す。need には、少しずれると数える音の数も入れる
     const try1 = (a, d) => {
       let need = 0, more = 0;
@@ -525,30 +526,32 @@
     return !go(0, 0, 0);
   }
 
-  // 最後が くっつく い の言葉（館内・時代・見合い）。間に音が入ると語尾がくずれるので（映画館内 と 寝屋川まつり）、相手の mae は飛ばさない
+  // 最後が くっつく い の言葉（館内・時代・見合い）
   const GLUED = new RegExp(`[${ROW.a}${ROW.o}${ROW.u}${ROW.e}]い$`);
   // 最後の2つの母音の間にある、母音の無い拍の数
   const between = o => { let i = o.n - 1, k = 0; while (o.z[i] > 4) i--; while (o.z[--i] > 4) k++; return k; };
+  // mae を飛ばす時、後に言う言葉の、最後の2つの母音の間にあってよい拍の数。o は先に言う言葉で、y はその読み。くっつく い で終わる言葉は、間に音が入ると語尾がくずれるので、1つも増やさない（映画館内 と 寝屋川まつり）
+  const fits = (o, y) => o.v[o.m - 1] === 1 && GLUED.test(y) ? 0 : between(o) + 1;
   function search(db, word, yomi, opt) {
     const o = Object.assign({ strict: true, names: true, places: true, talk: false, rough: false, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix' }, opt), off = ALL & ~(o.drops ?? drops(o.strict));   // off: 飛ばさない音の種類
     const y = hira(yomi).replace(/[^ぁ-ゖー]/g, ''), { y: qy, cut } = sound(y, word), qm = morae(qy);
-    const qs = forms(qy, word, cut, true).filter(q => !(q.need & off));
+    const qs = forms(qy, word, cut).filter(q => !(q.need & off));
     if (!qs.length) return [];
     const seen = new Map(), endK = y.slice(-2), endC = word.slice(-1), end3 = y.slice(-3), endKanji = /[一-龠々]/.test(endC);
     const len = beats(qy), minR = o.strict ? .75 : .7, [base1, all1] = o.gap ? [o.gap, o.gap] : o.strict ? allow(qy) : [40, 40], limit = all1 + 1e-4, S = o.beat ?? o.strict ? PAIR : FREE; // 長さの比の下限と、ずれの上限
     for (const q of qs) {
       const a = put(QQ, q.v), n = a.m, qh = q.need >> TOP & 7, T = Math.min(5, n), H = Math.min(3, n), lo = Math.max(2, n * .55, o.min), hi = Math.min(n * 1.7 + 1, o.max), at = tail(a), v0 = a.v[0], room = limit * W.one | 0;
-      const last = a.v[n - 1] === 1 && GLUED.test(qy) ? -1 : between(a);   // 後の言葉で、最後の2つの母音の間に増えてよい拍は1つまで。-1 なら増えない
+      const first = q.need & DROPS.mae, mid = first ? between(a) : fits(a, qy);   // first: 踏みたい言葉の mae を飛ばす時。出てきた言葉のほうを先に言う
       weigh(a, S);
       for (const i of o.rows || db.idx[shelf(a)]) {
         const r = db.rows[i], ratio = Math.min(len, r.vs.b) / Math.max(len, r.vs.b);
         if (ratio < minR || r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L')) continue;
         const vs = r.vs.v, need = r.vs.need; let ok = false;
         for (let j = 0; j < vs.length; j++) {
-          const late = need[j] & DROPS.mae;
-          if (need[j] & off || (late && seen.has(r) && !seen.get(r).late)) continue;   // mae を飛ばさなくても合う言葉は、飛ばさない読み方のまま（mae は、言葉を足すだけで、ほかの言葉の点を変えない）
+          const late = need[j] & DROPS.mae, ord = late ? 1 : first ? -1 : 0;
+          if (need[j] & off || (late && first) || (ord && seen.get(r)?.ord === 0)) continue;   // mae を飛ばさなくても合う言葉は、飛ばさない読み方のまま（mae は、言葉を足すだけで、ほかの言葉の点を変えない）
           const b = put(EE, vs[j]), m = b.m, more = (qh + (need[j] >> TOP & 7)) * W.one / 4;   // half・oku・mae の音は、飛ばしても少しだけずれる
-          if (b.v[0] !== v0 || tail(b) !== at || m < lo || m > hi || Math.abs(b.n - a.n) + more > room || (late && between(b) > last + 1)) continue;
+          if (b.v[0] !== v0 || tail(b) !== at || m < lo || m > hi || Math.abs(b.n - a.n) + more > room || (ord > 0 && between(b) > mid) || (ord < 0 && mid > fits(b, r.y))) continue;
           weigh(b, S);
           if (fill(a, b, (room - more + 1) * UNIT - 1 + EASE) === NO) continue;
           const sum = ease(a, b), gap = ((sum >> 8) + more) / W.one;
@@ -563,8 +566,8 @@
           const t = run(a, b, p, true), h = run(a, b, p, false);
           // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に（拍の数が同じなら、同じ長さとみなす）
           const even = Math.max(ratio, Math.min(a.n, b.n) / Math.max(a.n, b.n)), base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - even) - (sum & 255);
-          const old = seen.get(r); if (old && old.late && !late) seen.delete(r);   // 同じ点の時の並びも、mae が無い時と同じにする
-          if (!old || (old.late === late ? base > old.base : !late)) seen.set(r, { r, i, q, h, t, gap, base, late, N: n, M: m, ev: vs[j], j, split: NONE, drop: NONE });
+          const old = seen.get(r); if (old && old.ord && !ord) seen.delete(r);   // 同じ点の時の並びも、mae が無い時と同じにする
+          if (!old || (!old.ord === !ord ? base > old.base : !ord)) seen.set(r, { r, i, q, h, t, gap, base, ord, N: n, M: m, ev: vs[j], j, split: NONE, drop: NONE });
         }
       }
     }
