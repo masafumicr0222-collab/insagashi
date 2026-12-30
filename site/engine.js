@@ -545,9 +545,10 @@
         if (ratio < minR || r.f < o.minKnown || (!o.names && r.k === 'P') || (!o.places && r.k === 'L')) continue;
         const vs = r.vs.v, need = r.vs.need; let ok = false;
         for (let j = 0; j < vs.length; j++) {
-          if (need[j] & off) continue;
+          const late = need[j] & DROPS.mae;
+          if (need[j] & off || (late && seen.has(r) && !seen.get(r).late)) continue;   // mae を飛ばさなくても合う言葉は、飛ばさない読み方のまま（mae は、言葉を足すだけで、ほかの言葉の点を変えない）
           const b = put(EE, vs[j]), m = b.m, more = (qh + (need[j] >> TOP & 7)) * W.one / 4;   // half・oku・mae の音は、飛ばしても少しだけずれる
-          if (b.v[0] !== v0 || tail(b) !== at || m < lo || m > hi || Math.abs(b.n - a.n) + more > room || (need[j] & DROPS.mae && between(b) > last + 1)) continue;
+          if (b.v[0] !== v0 || tail(b) !== at || m < lo || m > hi || Math.abs(b.n - a.n) + more > room || (late && between(b) > last + 1)) continue;
           weigh(b, S);
           if (fill(a, b, (room - more + 1) * UNIT - 1 + EASE) === NO) continue;
           const sum = ease(a, b), gap = ((sum >> 8) + more) / W.one;
@@ -562,8 +563,8 @@
           const t = run(a, b, p, true), h = run(a, b, p, false);
           // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に（拍の数が同じなら、同じ長さとみなす）
           const even = Math.max(ratio, Math.min(a.n, b.n) / Math.max(a.n, b.n)), base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - even) - (sum & 255);
-          const old = seen.get(r);
-          if (!old || base > old.base) seen.set(r, { r, i, q, h, t, gap, base, N: n, M: m, ev: vs[j], j, split: NONE, drop: NONE });
+          const old = seen.get(r); if (old && old.late && !late) seen.delete(r);   // 同じ点の時の並びも、mae が無い時と同じにする
+          if (!old || (old.late === late ? base > old.base : !late)) seen.set(r, { r, i, q, h, t, gap, base, late, N: n, M: m, ev: vs[j], j, split: NONE, drop: NONE });
         }
       }
     }
