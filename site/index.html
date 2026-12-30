@@ -172,10 +172,11 @@ for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲か
 // beat は種類ではなく、足した音を「相手の同じ場所に ん・っ・ー がある時だけ」飛ばす設定
 const GROUPS = [
   ['ふつうに話しても消える音', ['iki', '息だけになる音（ほとんど）', 'くつ[し]た', 'が[く]せい'], ['half', '息だけになる音（ときどき）', 'まか[ふ]しぎ'], ['ai', 'くっつく い（いつも）', 'か[い]しゃ', 'わか[い]もの'], ['oku', 'くっつく い（ときどき）', 'いわ[い]ざけ', 'こ[い]びと']],
+  ['後に言う言葉（出てきた言葉）でだけ飛ばす音', ['mae', '最後の音のすぐ前の い・う', 'みそ[づ]け', 'パエ[リ]ア']],
   ['カタカナで足した音', 'す ず つ く ぐ ふ ぷ ぶ む ぬ る ち じ しゅ と ど', ['beat', '相手の同じ場所に ん・っ・ー がある時だけ', 'マ[ル]ボロ', 'ア[ン]ドロ']],
   ['英語っぽく言うと弱い音', ['me', 'ン の前', 'シー[ズ]ン', 'テイ[メ]ント'], ['er', 'リー・ラル などの前', 'バッ[テ]リー'], ['end', '言葉の最後', 'メンソー[ル]'], ['endo', '言葉の最後の ト・ド', 'カース[ト]']],
   ['もとの言葉にもある音', ['moto', '相手の同じ場所に ん・っ・ー がある時だけ', 'アンダ[ル]シア']]];
-const ADDED = GROUPS[1][1].split(' '), KEYS = [...Object.keys(Rhyme.DROPS), 'beat'], bits = a => a.reduce((n, k) => n | (Rhyme.DROPS[k] || 0), 0);
+const ADDED = GROUPS.find(g => typeof g[1] === 'string')[1].split(' '), KEYS = [...Object.keys(Rhyme.DROPS), 'beat'], bits = a => a.reduce((n, k) => n | (Rhyme.DROPS[k] || 0), 0);
 const mode = () => $('h1').checked ? 'drop1' : 'drop2', pick = { drop1: store.get('drop1', null), drop2: store.get('drop2', null) };   // null は、はじめの設定のまま
 const first = (h = $('h1').checked) => KEYS.filter(k => k === 'beat' ? h : Rhyme.DROPS[k] & Rhyme.drops(h)), use = () => pick[mode()] || first();
 const put = (e, s) => { s.split(/[[\]]/).forEach((x, i) => e.append(i % 2 ? el('i', '', x) : x)); return e; };   // 例の中の [ ] を、点線で囲んだ音にする
@@ -207,6 +208,10 @@ const SETS = [
   ['自分の|設定', null, null, '「飛ばす音を選ぶ」で、自分で選んだ形です']];
 const MINE = SETS.length - 1, sort = on => KEYS.filter(k => on.includes(k)), same = (h, on) => SETS.findIndex(s => s[1] === h && sort(s[2]).join() === sort(on).join());
 let mine = store.get('mine', null);   // [きっちりか, 飛ばす音]
+if (!store.get('mae', 0)) {   // 音の種類 mae が無かった時に「おすすめの設定」を選んだ人は、同じ名前の新しい設定にする
+  for (const k in pick) { const on = pick[k] && [...pick[k], 'mae']; if (on && same(k === 'drop1', on) >= 0) store.set(k, pick[k] = sort(on)); }
+  store.set('mae', 1);
+}
 const save = (...m) => store.set('mine', mine = m);
 SETS.forEach(([name], n) => {
   const l = el('label'), c = el('input'); c.type = 'radio'; c.name = 's'; c.id = 's-' + n;
