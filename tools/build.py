@@ -6,6 +6,7 @@
 data/words-1〜3.csv   元の単語リスト（word,yomi,known,kind,src）。src の J は JMdict だけに載っている語
 data/jmdict-added.csv 更新のときに JMdict から足した語。自動で増える
 data/hyakka.csv       ニコニコ大百科とピクシブ百科事典の両方に載っている語（2026-08-20 版。src は N）。自動では増えない
+data/fudan.csv        掲示板の書き込みに実際に出てくる語のうち、ほかの表に無かったもの（src は D）。自動では増えない
 data/slang.csv        スラングとミーム（word,yomi,known）。手で足すのはここ。known は省略すると 40
 data/people.csv       人名（word,yomi,known）。手で足す。ページの「人名」のチェックで隠せる
 data/phrases.csv      言い回し（word,yomi,known）。ページの「言い回し」にチェックを入れた時だけ読み込む。自動では増えない
@@ -170,7 +171,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--update', action='store_true')
     ap.add_argument('--jmdict', help='手元の jmdict-eng-*.json.tgz を使う'); ap.add_argument('--nico', help='手元のネット用語辞書を使う')
     a = ap.parse_args()
-    words = [r for name in ('words-1', 'words-2', 'words-3', 'hyakka') for r in read_words(DATA / f'{name}.csv')]; n = len(words)
+    words = [r for name in ('words-1', 'words-2', 'words-3', 'hyakka', 'fudan') for r in read_words(DATA / f'{name}.csv')]; n = len(words)
     added = read_words(DATA / 'jmdict-added.csv'); slang, people = read_hand('slang.csv'), read_hand('people.csv'); phrases, rough = read_hand('phrases.csv'), read_hand('rough.csv')
     meta = json.loads((DATA / 'meta.json').read_text(encoding='utf8'))
     if a.update:

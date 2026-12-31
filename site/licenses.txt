@@ -43,11 +43,17 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.ja
    条件：Apache License 2.0。下の「Apache License」の全文
    くり返し出てくる短い言い回しだけを抜き出し、読みと知られ具合を付けました。
 
+8. SudachiDict（2026年10月15日版。書き込みに出てくる言葉の一部）
+   Works Applications　https://github.com/WorksApplications/SudachiDict
+   条件：Apache License 2.0。下の「Apache License」の全文
+   UniDic の一部（Copyright (c) 2011-2013, The UniDic Consortium。下の「UniDic」と同じ条件）と、NEologd の一部（Copyright (C) 2015-2019 Toshinori Sato (@overlast)。下の「NEologd」と同じ条件）を含みます。
+   7 のコーパスに何回出てくるかを数え、使われている言葉だけを選びました。
+
 飛ばす音の判定に使う一覧（moto.js）は、UniDic の語源のつづりと読みから作り、手で直したものです。
    UniDic　Copyright (c) 2011-2017, The UniDic Consortium　https://clrd.ninjal.ac.jp/unidic/
    条件：GPL・LGPL・BSD のうち BSD。下の「UniDic」の全文
 
-知られ具合と読みを決めるとき、SudachiDict、SKK辞書、mozcdic-ut-personal-names も手がかりにしました。
+知られ具合と読みを決めるとき、SKK辞書、mozcdic-ut-personal-names も手がかりにしました。
 ほかに、スラングなど手作業で足した言葉があります。
 
 ========================================================================
