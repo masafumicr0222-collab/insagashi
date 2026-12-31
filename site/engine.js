@@ -14,7 +14,7 @@
 //     残す（約6割）: 桃色・遺産 のように、そこから次の言葉が始まる い
 //   す〜ど: カタカナで足した音。英語には無い母音で、英語っぽく言えば消える。消えても1拍ぶんの長さは残るので、相手の同じ場所に ん・っ・ー などの拍がある時に釣り合う（フィ[ル]タ と い[ん]マン）
 //   moto: カタカナの う段 で、もとの言葉にもある音（アンダルシア の ル、ヒグマ の グ）。moto.js の一覧で見分ける。相手の同じ場所に拍がある時だけ飛ばす
-//   mae: 最後の母音のすぐ前にある い・う（みそづけ の づ、パエリア の リ）。後に言う言葉の側だけ飛ばす。先に言った音が後の言葉で消えると気になるが、後の言葉で軽い音が1つ増えるのは気にならない（関西予選 → ザマア味噌付け は合うが、逆の順番では合わない）
+//   mae: 最後の母音のすぐ前にある い・う（みそづけ の づ、パエリア の リ）。ふつうは、どちらの順で言っても飛ばせる（ザマア味噌付け → 花いちもんめ）。気になるのは、後の言葉でこの音が消えて、しかも最後に ん が増える時だけ（関西本線 → ザマア味噌付け は合うが、逆の順番では合わない）
 //     だから、合う順番も一緒に返す。ord は 1: 出てきた言葉を後に言う時だけ合う（後）、-1: 出てきた言葉を先に言う時だけ合う（先）、0: どちらの順でも合う
 //     相手の同じ場所に拍があれば 0.5、無ければ 0.75 ずれると数える。最後の2つの母音の間の拍が、相手より2つ以上多い言葉（映画館内 に対する 生活番組）は出さない
 //   me・er: 英語では弱い母音。ン の前（メント の メ、シーズン の ズ）と、〜リー・〜ラル などの前の母音
@@ -530,7 +530,7 @@
   const GLUED = new RegExp(`[${ROW.a}${ROW.o}${ROW.u}${ROW.e}]い$`);
   // 最後の2つの母音の間にある、母音の無い拍の数
   const between = o => { let i = o.n - 1, k = 0; while (o.z[i] > 4) i--; while (o.z[--i] > 4) k++; return k; };
-  // mae を飛ばす時、後に言う言葉の、最後の2つの母音の間にあってよい拍の数。o は先に言う言葉で、y はその読み。くっつく い で終わる言葉は、間に音が入ると語尾がくずれるので、1つも増やさない（映画館内 と 寝屋川まつり）
+  // mae を飛ばす時、飛ばす側の言葉の、最後の2つの母音の間にあってよい拍の数。o は相手の言葉で、y はその読み。くっつく い で終わる言葉は、間に音が入ると語尾がくずれるので、1つも増やさない（映画館内 と 寝屋川まつり）
   const fits = (o, y) => o.v[o.m - 1] === 1 && GLUED.test(y) ? 0 : between(o) + 1;
   function search(db, word, yomi, opt) {
     const o = Object.assign({ strict: true, names: true, places: true, talk: false, rough: false, minKnown: 0, limit: 60, min: 0, max: 99, sort: 'mix' }, opt), off = ALL & ~(o.drops ?? drops(o.strict));   // off: 飛ばさない音の種類
@@ -541,7 +541,7 @@
     const len = beats(qy), minR = o.strict ? .75 : .7, [base1, all1] = o.gap ? [o.gap, o.gap] : o.strict ? allow(qy) : [40, 40], limit = all1 + 1e-4, S = o.beat ?? o.strict ? PAIR : FREE; // 長さの比の下限と、ずれの上限
     for (const q of qs) {
       const a = put(QQ, q.v), n = a.m, qh = q.need >> TOP & 7, T = Math.min(5, n), H = Math.min(3, n), lo = Math.max(2, n * .55, o.min), hi = Math.min(n * 1.7 + 1, o.max), at = tail(a), v0 = a.v[0], room = limit * W.one | 0;
-      const first = q.need & DROPS.mae, mid = first ? between(a) : fits(a, qy);   // first: 踏みたい言葉の mae を飛ばす時。出てきた言葉のほうを先に言う
+      const first = q.need & DROPS.mae, mid = first ? between(a) : fits(a, qy);   // first: 踏みたい言葉のほうの mae を飛ばす時
       weigh(a, S);
       for (const i of o.rows || db.idx[shelf(a)]) {
         const r = db.rows[i], ratio = Math.min(len, r.vs.b) / Math.max(len, r.vs.b);
@@ -585,6 +585,8 @@
     if (o.sort === 'known') out.sort((a, b) => b.r.f - a.r.f || b.score - a.score); else out.sort((a, b) => b.rank - a.rank);
     // 同じ読み・同じ表記は1つだけ出す
     const readN = {}, fresh = r => !readN[r.y] && !readN['=' + r.s] && (readN[r.y] = readN['=' + r.s] = 1), first = out.filter(x => fresh(x.r));
+    // 順番の記号は、逆の順で言うと、mae が消えて、しかも最後に ん が増える組にだけ残す
+    const endN = y => /ん$/.test(y); for (const x of out) if (x.ord && !(x.ord > 0 ? endN(qy) && !endN(x.r.y) : endN(x.r.y) && !endN(qy))) x.ord = 0;
     const list = first.slice(0, o.limit); list.total = first.length + [...seen.keys()].filter(fresh).length;   // total: 表示しきれない分も入れた件数
     return list;
   }

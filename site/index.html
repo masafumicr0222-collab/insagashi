@@ -175,7 +175,7 @@ for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲か
 // beat は種類ではなく、足した音を「相手の同じ場所に ん・っ・ー がある時だけ」飛ばす設定
 const GROUPS = [
   ['ふつうに話しても消える音', ['iki', '息だけになる音（ほとんど）', 'くつ[し]た', 'が[く]せい'], ['half', '息だけになる音（ときどき）', 'まか[ふ]しぎ'], ['ai', 'くっつく い（いつも）', 'か[い]しゃ', 'わか[い]もの'], ['oku', 'くっつく い（ときどき）', 'いわ[い]ざけ', 'こ[い]びと']],
-  ['後に言う言葉でだけ飛ばす音', ['mae', '最後の音のすぐ前の い・う（合う順番を 先・後 で示します）', 'みそ[づ]け', 'パエ[リ]ア']],
+  ['最後の音の手前で飛ばす音', ['mae', '最後の音のすぐ前の い・う（順番を選ぶ言葉には、先・後 が付きます）', 'みそ[づ]け', 'パエ[リ]ア']],
   ['カタカナで足した音', 'す ず つ く ぐ ふ ぷ ぶ む ぬ る ち じ しゅ と ど', ['beat', '相手の同じ場所に ん・っ・ー がある時だけ', 'マ[ル]ボロ', 'ア[ン]ドロ']],
   ['英語っぽく言うと弱い音', ['me', 'ン の前', 'シー[ズ]ン', 'テイ[メ]ント'], ['er', 'リー・ラル などの前', 'バッ[テ]リー'], ['end', '言葉の最後', 'メンソー[ル]'], ['endo', '言葉の最後の ト・ド', 'カース[ト]']],
   ['もとの言葉にもある音', ['moto', '相手の同じ場所に ん・っ・ー がある時だけ', 'アンダ[ル]シア']]];
@@ -245,8 +245,8 @@ let note = '';
 function strip(yomi) {
   const y = Rhyme.say(yomi, cur.word), m = Rhyme.morae(y), box = $('strip'), on = use(), weak = k => Rhyme.weak(m, y, cur.word, bits(k)), c = weak(on.filter(k => k === 'moto' || (on.includes('beat') && ADDED.includes(k)))), z = weak(on).filter(i => !c.includes(i));
   box.replaceChildren(...m.map((x, i) => { const d = el('div', x.v ? x.v.toUpperCase() + (z.includes(i) ? ' z' : c.includes(i) ? ' t' : '') : 'n'); d.append(el('span', '', x.k)); if (x.v) d.append(el('small', '', z.includes(i) ? `(${KANA[x.v]})` : KANA[x.v])); return d; }));
-  const late = on.includes('mae') ? weak(['mae'])[0] : undefined;   // 後に言う時だけ飛ばしてよい音
-  note = (z.length ? '。しま模様の音は、飛ばしてもよい音です' + (late === undefined ? '' : `（${m[late].k} は、後に言う時だけ）`) : '') + (c.length ? '。点線の音は、相手の「ん・っ・ー」と合わせてもよい音です' : '');
+  const late = on.includes('mae') && !/ん$/.test(y) ? weak(['mae'])[0] : undefined;   // 相手が ん で終わる時は、後に言う時だけ飛ばしてよい音
+  note = (z.length ? '。しま模様の音は、飛ばしてもよい音です' + (late === undefined ? '' : `（${m[late].k} は、「ん」で終わる言葉と踏むなら、後に言う時だけ）`) : '') + (c.length ? '。点線の音は、相手の「ん・っ・ー」と合わせてもよい音です' : '');
   box.style.setProperty('--fs', `clamp(13px,${(58 / Math.max(6, m.length)).toFixed(1)}vw,38px)`);
   box.setAttribute('aria-label', '母音の並び ' + m.filter(x => x.v).map(x => KANA[x.v]).join('・'));
 }
