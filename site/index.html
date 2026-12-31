@@ -243,14 +243,14 @@ $('skip').onclick = () => { const open = $('kinds').hidden; $('kinds').hidden = 
 // 踏みたい言葉の母音の帯。しま模様（z）は飛ばしてよい音、点線（t）は、相手の ん・っ・ー と向かい合う時だけ飛ばす音
 let note = '';
 function strip(yomi) {
-  const y = Rhyme.say(yomi, cur.word), m = Rhyme.morae(y), box = $('strip'), on = use(), weak = k => Rhyme.weak(m, y, cur.word, bits(k)), c = weak(on.filter(k => k === 'moto' || (on.includes('beat') && ADDED.includes(k)))), z = weak(on).filter(i => !c.includes(i));
+  const y = Rhyme.say(yomi, cur.word), m = Rhyme.haku(yomi, cur.word), box = $('strip'), on = use(), weak = k => Rhyme.weak(m, y, cur.word, bits(k)), c = weak(on.filter(k => k === 'moto' || (on.includes('beat') && ADDED.includes(k)))), z = weak(on).filter(i => !c.includes(i));
   box.replaceChildren(...m.map((x, i) => { const d = el('div', x.v ? x.v.toUpperCase() + (z.includes(i) ? ' z' : c.includes(i) ? ' t' : '') : 'n'); d.append(el('span', '', x.k)); if (x.v) d.append(el('small', '', z.includes(i) ? `(${KANA[x.v]})` : KANA[x.v])); return d; }));
   const late = on.includes('mae') ? weak(['mae'])[0] : undefined;   // 言う順番によっては飛ばせない音
   note = (z.length ? '。しま模様の音は、飛ばしてもよい音です' + (late === undefined ? '' : `（${m[late].k} は、言う順番によって合わないことがあります）`) : '') + (c.length ? '。点線の音は、相手の「ん・っ・ー」と合わせてもよい音です' : '');
   box.style.setProperty('--fs', `clamp(13px,${(58 / Math.max(6, m.length)).toFixed(1)}vw,38px)`);
   box.setAttribute('aria-label', '母音の並び ' + m.filter(x => x.v).map(x => KANA[x.v]).join('・'));
 }
-function rule() { const [v, a] = Rhyme.allow(Rhyme.say(cur.yomi, cur.word)); $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${a < 1 ? '1音分より小さい' : a > v ? `${a}音分まで（母音だけなら${v}音分まで）の` : a + '音分までの'}言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + note; }
+function rule() { const [v, a] = Rhyme.allow(Rhyme.haku(cur.yomi, cur.word)); $('rule').textContent = ($('h1').checked ? `先頭の母音と最後の2母音が同じで、途中のずれが${a < 1 ? '1音分より小さい' : a > v ? `${a}音分まで（母音だけなら${v}音分まで）の` : a + '音分までの'}言葉を出します` : '先頭1音と最後2音の母音が合えば出します') + note; }
 
 // 言葉 → 読み → 検索
 function ask() {
