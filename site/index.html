@@ -114,7 +114,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:28px;align-items
 .w{font-size:clamp(19px,3.4vw,25px);line-height:1.25;overflow-wrap:anywhere}
 .w a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:4px}.w a:hover{text-decoration-color:var(--ink)}
 .od{display:inline-block;margin:0 0 0 2px;padding:0 5px;border:1.5px solid var(--ink);border-radius:4px;font-size:13px;font-weight:700;line-height:1.45;vertical-align:3px;color:var(--ink)}.od.sk{background:var(--ink);color:var(--bg)}
-#od{margin:0;padding:2px 0 8px;font-size:13px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 16px}#od[hidden]{display:none}#od .od{margin:0 6px 0 0;vertical-align:0}
+#od{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;padding-bottom:4px;font-size:14px;color:var(--sub)}#od .ck{gap:6px}#od .od,#od b{margin:0;vertical-align:0;color:var(--ink)}#od .od.sk{color:var(--bg)}#od b{font-weight:700}#od i{font-style:normal}@media(max-width:600px){#od{gap:0 12px;font-size:13px}#od .ck{min-height:38px}#od i{display:none}}
 .m{display:flex;flex-wrap:wrap;gap:2px 0;margin-top:5px;font-size:15px;line-height:1.5}
 .m span{padding:0 4px;color:var(--sub)}.m .c{color:#141414;font-weight:700}.m .z{outline:1.5px dashed var(--sub);outline-offset:-2px}
 .p{font-size:13px;color:var(--sub);text-align:right;line-height:1.35;white-space:nowrap}.p b{display:block;font-size:16px;color:var(--ink)}
@@ -140,7 +140,11 @@ footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;c
 <nav id="path" aria-label="たどってきた言葉" hidden></nav>
 <div id="stat"><span id="msg" role="status">単語リストを読み込んでいます</span><button id="mix" type="button" hidden>混ぜる</button></div>
 <div id="bar"><i></i></div>
-<p id="od" hidden></p>
+<div id="od" role="group" aria-label="言う順番で選ぶ">
+<label class="ck"><input type="checkbox" id="late" checked><span class="od">後</span><span>後に言う時だけ<i>合う</i></span></label>
+<label class="ck"><input type="checkbox" id="early" checked><span class="od sk">先</span><span>先に言う時だけ<i>合う</i></span></label>
+<label class="ck"><input type="checkbox" id="both" checked><b>普通</b><span>どちらの順でも<i>合う</i></span></label>
+</div>
 <ul id="res"></ul>
 <p id="none" hidden></p>
 <button id="more" type="button" hidden>もっと見る</button>
@@ -295,7 +299,8 @@ function fresh() {   // 上の欄や例から探した時は、新しくたど�
   path = []; goal = null; trail(); ask();
 }
 addEventListener('popstate', e => { const p = e.state?.path; if (p) move(p); });
-const saved = ['known', 'sort', 'names', 'places', 'talk', 'rough', 'h2'];
+const saved = ['known', 'sort', 'names', 'places', 'talk', 'rough', 'h2', 'late', 'early', 'both'];
+const KINDS3 = { late: [1, '後'], early: [-1, '先'], both: [0, '普通'] }, turns = () => Object.keys(KINDS3).filter(k => $(k).checked);   // 言う順番の種類。チェックの入っているものだけ出す
 const EXTRA = { talk: '言い回し', rough: 'きつい言葉' }, lines = { talk: 0, rough: 0 };   // チェックを入れた時だけ読むリスト。0: まだ読んでいない、1: 読み込み中、2: 読んだ
 const val = e => e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value;
 function wide() { if (+$('known').value === 0) w.postMessage({ type: 'wide' }); for (const k in EXTRA) if ($(k).checked && !lines[k]) { lines[k] = 1; w.postMessage({ type: 'extra', name: k }); } }
@@ -303,7 +308,7 @@ function find() {
   cur.yomi = Rhyme.hira($('yomi').value.trim()); if (path.length) path[path.length - 1] = [cur.word, cur.yomi]; strip(cur.yomi); rule(); wide();
   for (const k of saved) store.set(k, val($(k)));
   if (!ready || !cur.yomi) return;
-  w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, rough: $('rough').checked, drops: bits(use()), beat: use().includes('beat'), limit: 400 } });
+  w.postMessage({ type: 'search', id: ++id, word: cur.word || cur.yomi, yomi: cur.yomi, opt: { strict: $('h1').checked, minKnown: +$('known').value, sort: $('sort').value, names: $('names').checked, places: $('places').checked, talk: $('talk').checked, rough: $('rough').checked, drops: bits(use()), beat: use().includes('beat'), order: turns().map(k => KINDS3[k][0]), limit: 400 } });
 }
 // 単語のリンク。Google で「単語 とは」を探す
 function link(x) {
@@ -311,7 +316,7 @@ function link(x) {
   a.href = 'https://www.google.com/search?q=' + encodeURIComponent(x.s + ' とは'); a.title = 'Google で検索'; a.target = '_blank'; a.rel = 'noopener'; return a;
 }
 // 合う順番の記号。1: 出てきた言葉を後に言う時だけ合う、-1: 先に言う時だけ合う
-const ORDER = { '-1': ['先', '先に言うと合う言葉'], 1: ['後', '後に言うと合う言葉'] };
+const ORDER = { '-1': ['先', '先に言う時だけ合う言葉'], 1: ['後', '後に言う時だけ合う言葉'] };
 function badge(o) { const e = el('span', o < 0 ? 'od sk' : 'od', ORDER[o][0]); e.title = ORDER[o][1]; return e; }
 function draw(n) {
   const ul = $('res'), from = shown; shown = Math.min(list.length, n);
@@ -363,10 +368,8 @@ w.onmessage = ({ data: d }) => {
   } else if (d.type === 'found') {
     list = d.list; total = d.total; shown = 0; draw(60); kept(); show();
     say(list.length ? many() : '');
-    const od = [-1, 1].filter(o => list.some(x => x.ord === o)); $('od').hidden = !od.length;
-    $('od').replaceChildren(...od.map(o => { const e = el('span'); e.append(badge(o), ORDER[o][1]); return e; }));
-    $('none').hidden = !!list.length;
-    $('none').textContent = $('h1').checked ? '見つかりませんでした。「ゆるめ」にすると出るかもしれません。' : '見つかりませんでした。言葉を短く区切ると出やすくなります。';
+    const on = turns(); $('none').hidden = !!list.length;
+    $('none').textContent = !on.length ? '「後」「先」「普通」のどれかにチェックを入れてください。' : on.length < 3 ? `${on.map(k => `「${KINDS3[k][1]}」`).join('')}の言葉は見つかりませんでした。ほかのチェックも入れると出るかもしれません。` : $('h1').checked ? '見つかりませんでした。「ゆるめ」にすると出るかもしれません。' : '見つかりませんでした。言葉を短く区切ると出やすくなります。';
   }
 };
 $('f').addEventListener('submit', e => { e.preventDefault(); fresh(); $('q').blur(); });
@@ -376,7 +379,7 @@ $('lic').addEventListener('toggle', async () => {
   try { const r = await fetch('licenses.txt'); if (!r.ok) throw 0; $('lictext').textContent = await r.text(); $('lic').dataset.ok = 1; }
   catch { $('lictext').textContent = '読み込めませんでした。閉じて、もう一度開いてください。'; }
 });
-for (const k of ['h1', 'h2', 'known', 'sort', 'names', 'places', 'talk', 'rough']) $(k).addEventListener('change', () => { kinds(); find(); });
+for (const k of ['h1', ...saved]) $(k).addEventListener('change', () => { kinds(); find(); });
 $('more').onclick = () => { draw(shown + 60); };
 $('mix').onclick = () => { const a = list.slice(0, 200); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } list = a.concat(list.slice(200)); shown = 0; draw(60); kept(); };
 $('clear').onclick = () => { keep = []; kept(); };

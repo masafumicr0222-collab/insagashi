@@ -622,6 +622,11 @@
     const y = hira(yomi).replace(/[^ぁ-ゖー]/g, ''), { y: qy, cut, kire } = sound(y, word), qm = morae(qy, kire);
     const qs = forms(qy, word, cut, kire).filter(q => !(q.need & off));
     if (!qs.length) return [];
+    // 順番の記号は、逆の順で言うと、後の言葉で拍が減るか、最後に ん・っ・伸ばし が余る組にだけ付ける。shape: [拍の数, 最後の母音の後ろの拍の数]
+    const shape = m => { let e = 0; while (e < m.length && !m[m.length - 1 - e].v) e++; return [m.length, e]; }, mine = shape(qm);
+    const oneWay = (r, ord) => { const its = shape(haku(r.y, r.s)), [a, b] = ord > 0 ? [its, mine] : [mine, its]; return b[0] < a[0] || b[1] > a[1]; };
+    // 見つかった読み方（dirs。1: 後に言う、2: 先に言う）から、記号を決める。1: 後だけ、-1: 先だけ、0: どちらの順でも合う
+    const turn = x => { if (!x.ord) return; const w = x.dirs, late = w & 1 || !oneWay(x.r, -1), early = w & 2 || !oneWay(x.r, 1); x.ord = late && early ? 0 : late ? 1 : -1; };
     const seen = new Map(), endK = y.slice(-2), endC = word.slice(-1), end3 = y.slice(-3), endKanji = /[一-龠々]/.test(endC);
     const len = beats(qm), minR = o.strict ? .75 : .7, [base1, all1] = o.gap ? [o.gap, o.gap] : o.strict ? allow(qm) : [40, 40], limit = all1 + 1e-4, S = o.beat ?? o.strict ? PAIR : FREE; // 長さの比の下限と、ずれの上限
     for (const q of qs) {
@@ -652,10 +657,13 @@
           // 100点満点。h=先頭から続けて合った数, t=後ろから続けて合った数。長さが近いほど上に（拍の数が同じなら、同じ長さとみなす）
           const even = Math.max(ratio, Math.min(a.n, b.n) / Math.max(a.n, b.n)), base = 40 * (1 - gap / Math.max(n, m)) + 35 * Math.min(t, T) / T + 20 * Math.min(h, H) / H - 30 * (1 - even) - (sum & 255);
           const old = seen.get(r); if (old && old.ord && !ord) seen.delete(r);   // 同じ点の時の並びも、mae が無い時と同じにする
-          if (!old || (!old.ord === !ord ? base > old.base : !ord)) seen.set(r, { r, i, q, h, t, gap, base, ord, N: n, M: m, ev: vs[j], j, split: NONE, drop: NONE });
+          const dirs = (old ? old.dirs : 0) | (ord > 0 ? 1 : ord < 0 ? 2 : 0); if (old) old.dirs = dirs;
+          if (!old || (!old.ord === !ord ? base > old.base : !ord)) seen.set(r, { r, i, q, h, t, gap, base, ord, dirs, N: n, M: m, ev: vs[j], j, split: NONE, drop: NONE });
         }
       }
     }
+    // order: 出す言葉の種類（1: 後、-1: 先、0: 普通）。3つとも出す時は、ここでは何もしない
+    if (o.order && o.order.length < 3) for (const [r, x] of seen) { turn(x); if (!o.order.includes(x.ord)) seen.delete(r); }
     let out = [...seen.values()]; const top = Math.max(1200, o.limit), cut1 = 20 / 3;
     // 知られている言葉を上に。ただし「経営状況」のような普通すぎる語ばかりにならないよう頭打ちにする
     for (const x of out) x.rough = x.base + (o.sort === 'hard' ? 0 : Math.min(4.5, x.r.f) * 2.6 - (x.r.f < 5 ? (x.r.k === 'P' ? 7 : x.r.k === 'L' ? 5 : 0) : 0));
@@ -670,9 +678,7 @@
     if (o.sort === 'known') out.sort((a, b) => b.r.f - a.r.f || b.score - a.score); else out.sort((a, b) => b.rank - a.rank);
     // 同じ読み・同じ表記は1つだけ出す
     const readN = {}, fresh = r => !readN[r.y] && !readN['=' + r.s] && (readN[r.y] = readN['=' + r.s] = 1), first = out.filter(x => fresh(x.r));
-    // 順番の記号は、逆の順で言うと、後の言葉で拍が減るか、最後に ん・っ・伸ばし が余る組にだけ残す。shape: [拍の数, 最後の母音の後ろの拍の数]
-    const shape = m => { let e = 0; while (e < m.length && !m[m.length - 1 - e].v) e++; return [m.length, e]; }, mine = shape(qm);
-    for (const x of out) if (x.ord) { const its = shape(haku(x.r.y, x.r.s)), [a, b] = x.ord > 0 ? [its, mine] : [mine, its]; if (b[0] >= a[0] && b[1] <= a[1]) x.ord = 0; }
+    out.forEach(turn);
     const list = first.slice(0, o.limit); list.total = first.length + [...seen.keys()].filter(fresh).length;   // total: 表示しきれない分も入れた件数
     return list;
   }
