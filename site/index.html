@@ -180,6 +180,7 @@ for (const s of ['至れり尽くせり', 'フラメンコギター', '花咲か
 const GROUPS = [
   ['ふつうに話しても消える音', ['iki', '息だけになる音（ほとんど）', 'くつ[し]た', 'が[く]せい'], ['half', '息だけになる音（ときどき）', 'まか[ふ]しぎ'], ['ai', 'くっつく い（いつも）', 'か[い]しゃ', 'わか[い]もの'], ['oku', 'くっつく い（ときどき）', 'いわ[い]ざけ', 'こ[い]びと']],
   ['最後の音の手前で飛ばす音', ['mae', '最後の音のすぐ前の い・う（順番を選ぶ言葉には、先・後 が付きます）', 'みそ[づ]け', 'パエ[リ]ア']],
+  ['言葉の最後の弱い音', ['owari', '最後の う段の音と、音読みの き・ち', 'まけ[る]', 'このひとで[す]', 'こうげ[き]']],
   ['カタカナで足した音', 'す ず つ く ぐ ふ ぷ ぶ む ぬ る ち じ しゅ と ど', ['beat', '相手の同じ場所に ん・っ・ー がある時だけ', 'マ[ル]ボロ', 'ア[ン]ドロ']],
   ['英語っぽく言うと弱い音', ['me', 'ン の前', 'シー[ズ]ン', 'テイ[メ]ント'], ['er', 'リー・ラル などの前', 'バッ[テ]リー'], ['end', '言葉の最後', 'メンソー[ル]'], ['endo', '言葉の最後の ト・ド', 'カース[ト]']],
   ['もとの言葉にもある音', ['moto', '相手の同じ場所に ん・っ・ー がある時だけ', 'アンダ[ル]シア']]];
@@ -209,15 +210,16 @@ for (const [title, ...rows] of GROUPS) {
 const SETS = [
   ['固く|踏む', true, ['iki', 'ai', 'beat'], 'はっきり言う音は、1つも飛ばしません。飛ばすのは、くつ[し]た や か[い]しゃ のような音だけです'],
   ['ふつう', true, first(true), 'はじめの設定です。フィ[ル]タ のような足した音は、相手に「ん・っ・ー」がある時だけ飛ばします'],
-  ['最後を|弱く', true, [...first(true), 'end'], '「ふつう」に加えて、メンソー[ル] のような、言葉の最後の弱い音も飛ばします'],
+  ['最後を|弱く', true, [...first(true), 'end', 'owari'], '「ふつう」に加えて、メンソー[ル]・まけ[る]・こうげ[き] のような、言葉の最後の弱い音も飛ばします'],
   ['英語|っぽく', true, [...first(true).filter(k => k !== 'beat'), 'me', 'er', 'end', 'endo'], '英語っぽく歌うと消える音を、全部飛ばします。アー[ト] や テイ[メ]ント のような音です'],
   ['候補を|多く', false, first(false), '「ゆるめ」にして、途中がずれた言葉も出します'],
   ['自分の|設定', null, null, '「飛ばす音を選ぶ」で、自分で選んだ形です']];
 const MINE = SETS.length - 1, sort = on => KEYS.filter(k => on.includes(k)), same = (h, on) => SETS.findIndex(s => s[1] === h && sort(s[2]).join() === sort(on).join());
 let mine = store.get('mine', null);   // [きっちりか, 飛ばす音]
-if (!store.get('mae', 0)) {   // 音の種類 mae が無かった時に「おすすめの設定」を選んだ人は、同じ名前の新しい設定にする
-  for (const k in pick) { const on = pick[k] && [...pick[k], 'mae']; if (on && same(k === 'drop1', on) >= 0) store.set(k, pick[k] = sort(on)); }
-  store.set('mae', 1);
+const known = store.get('mae', 0);   // 前に開いた時にあった音の種類。0: mae も owari も無い、1: owari が無い、2: 両方ある
+if (known < 2) {   // 種類が増える前に「おすすめの設定」を選んだ人は、同じ名前の新しい設定にする
+  for (const k in pick) for (const add of known ? [['owari']] : [['mae'], ['mae', 'owari']]) { const on = pick[k] && [...pick[k], ...add]; if (on && same(k === 'drop1', on) >= 0) { store.set(k, pick[k] = sort(on)); break; } }
+  store.set('mae', 2);
 }
 const save = (...m) => store.set('mine', mine = m);
 SETS.forEach(([name], n) => {
