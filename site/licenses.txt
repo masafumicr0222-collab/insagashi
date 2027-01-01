@@ -49,6 +49,10 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.ja
    UniDic の一部（Copyright (c) 2011-2013, The UniDic Consortium。下の「UniDic」と同じ条件）と、NEologd の一部（Copyright (C) 2015-2019 Toshinori Sato (@overlast)。下の「NEologd」と同じ条件）を含みます。
    7 のコーパスに何回出てくるかを数え、使われている言葉だけを選びました。
 
+9. N-gram コーパス - 日本語ウェブコーパス 2010（2つ以上の言葉がつながった言葉）
+   矢田晋　https://www.s-yata.jp/corpus/nwc2010/ngrams/
+   条件：利用条件は特に定められておらず、二次配布も自由とされています。ここから言葉の並びを取り、7 の書き込みにも出てくるものだけを選びました。
+
 飛ばす音の判定に使う一覧（moto.js）は、UniDic の語源のつづりと読みから作り、手で直したものです。
    UniDic　Copyright (c) 2011-2017, The UniDic Consortium　https://clrd.ninjal.ac.jp/unidic/
    条件：GPL・LGPL・BSD のうち BSD。下の「UniDic」の全文
