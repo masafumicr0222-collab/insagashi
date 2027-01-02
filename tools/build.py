@@ -161,7 +161,7 @@ def write_site(rows, extra, meta):
         ps = sorted((p for p in phrases if p[0] not in have), key=lambda p: -p[2])   # ほかの表にもある言葉は、そちらだけに出す
         (OUT / name).write_text('word,yomi,known,kind\n' + ''.join(f"{s},{'' if hira(s) == y else y},{f},{kind}\n" for s, y, f in ps), encoding='utf8')
     man = str(len(rows) // 10000)
-    ver = hashlib.sha256(b''.join((OUT / n).read_bytes() for n in ('moto.js', 'engine.js', 'worker.js'))).hexdigest()[:8]   # プログラムを変えたときだけ変わる番号
+    ver = hashlib.sha256(b''.join((OUT / n).read_bytes() for n in ('moto.js', 'engine.js', 'yomi.js', 'yomi.txt', 'yomi-2.txt', 'worker.js'))).hexdigest()[:8]   # プログラムを変えたときだけ変わる番号
     for name in ('index.html', 'licenses.txt'):
         p = OUT / name; t = p.read_text(encoding='utf8')
         for a, b in (('{{語数}}', man), ('{{版}}', ver), ('{{JMdict版}}', meta['jmdict']), ('{{更新日}}', meta['updated'])): t = t.replace(a, b)
